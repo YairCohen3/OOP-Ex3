@@ -1,1 +1,48 @@
-# OOP-Ex3
+# Smart Elevator Allocation System (I2SE – Ex3)
+
+End-to-end design of a smart elevator allocation system with **destination dispatch**:
+a request generator, a discrete-event simulator with a GUI, an allocation algorithm,
+and an ESP32 microcontroller that runs the same algorithm and talks to the simulator over WiFi.
+
+## Repository layout
+
+| Path | Contents |
+|---|---|
+| `contract/` | The class-wide JSON contract: schema, example config, validator for the rules the schema can't express |
+| `docs/` | Design documents (problem definition, HLD, LLD, allocation method, testing strategy, results) |
+| `algorithm/` | The allocation algorithm: pure logic, no I/O, MicroPython-compatible so the same code runs on the ESP32 |
+| `generator/` | Time-based request generator: `config.json` → `requests.csv` |
+| `simulator/` | Discrete-event building simulator: `config.json` + `requests.csv` → `output.csv` |
+| `gui/` | Visualization of a simulation run |
+| `esp32/` | MicroPython firmware: WiFi server that runs the algorithm on the device |
+| `tests/` | Automated tests (pytest) |
+| `results/` | Simulation outputs and comparisons |
+
+## Assignment tasks
+
+| # | Task | Where | Status |
+|---|---|---|---|
+| 1 | Construct a repo | this repo | ✅ |
+| 2 | Define the optimization problem | [`docs/01-problem-definition.md`](docs/01-problem-definition.md) | ✅ |
+| 3 | High-level design | `docs/02-high-level-design.md` | ⏳ |
+| 4 | Low-level design | `docs/03-low-level-design.md` | ⏳ |
+| 5 | Allocation method | `docs/04-allocation-method.md`, `algorithm/` | ⏳ |
+| 6 | Simulation parameters (JSON) | [`contract/`](contract/) | ✅ agreed by the class |
+| 7 | Request list + auto-generator | `generator/` | ⏳ |
+| 8 | Simulator + GUI | `simulator/`, `gui/` | ⏳ |
+| 9 | Testing strategy | `docs/05-testing-strategy.md`, `tests/` | ⏳ |
+| 10 | Simulator output format | [`contract/CONTRACT.he.md`](contract/CONTRACT.he.md) §12 | ✅ agreed by the class |
+| 11 | Allocation on ESP32 | `esp32/` | ⏳ |
+| 12 | Conclusions | `docs/06-results.md` | ⏳ |
+
+## Requirements
+
+- Python 3.10+
+- `pip install -r requirements.txt`
+- For the ESP32: MicroPython firmware and `mpremote`
+
+## Running the tests
+
+```bash
+pytest
+```
