@@ -13,7 +13,8 @@ and an ESP32 microcontroller that runs the same algorithm and talks to the simul
 | `algorithm/` | The allocation algorithm: pure logic, no I/O, MicroPython-compatible so the same code runs on the ESP32 |
 | `generator/` | Time-based request generator: `config.json` → `requests.csv` |
 | `simulator/` | Discrete-event building simulator: `config.json` + `requests.csv` → `output.csv` |
-| `gui/` | Visualization of a simulation run |
+| `gui/` | Replays an `output.csv` as an animation |
+| `analysis/` | Metrics from `output.csv` and comparison of algorithms |
 | `esp32/` | MicroPython firmware: WiFi server that runs the algorithm on the device |
 | `tests/` | Automated tests (pytest) |
 | `results/` | Simulation outputs and comparisons |
@@ -24,7 +25,7 @@ and an ESP32 microcontroller that runs the same algorithm and talks to the simul
 |---|---|---|---|
 | 1 | Construct a repo | this repo | ✅ |
 | 2 | Define the optimization problem | [`docs/01-problem-definition.md`](docs/01-problem-definition.md) | ✅ |
-| 3 | High-level design | `docs/02-high-level-design.md` | ⏳ |
+| 3 | High-level design | [`docs/02-high-level-design.md`](docs/02-high-level-design.md) | ✅ |
 | 4 | Low-level design | `docs/03-low-level-design.md` | ⏳ |
 | 5 | Allocation method | `docs/04-allocation-method.md`, `algorithm/` | ⏳ |
 | 6 | Simulation parameters (JSON) | [`contract/`](contract/) | ✅ agreed by the class |
