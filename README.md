@@ -54,8 +54,10 @@ python -m gui --config contract/example.config.json --output output.csv   # anim
 
 ![GUI replay](docs/images/gui.png)
 
-Green car = doors open, blue = moving, grey = idle; the number is the passengers inside. Red dots =
-passengers waiting on that floor. Shaded cells = floors that elevator skips.
+Car colours: green = doors open, light green = at a stop with doors opening/closing, blue = moving,
+grey = idle. The number is the passengers inside; under each elevator's name: its next stops. Red dots
+= passengers waiting on that floor; shaded cells = floors that elevator skips. Right panel: every
+active request (red = waiting, blue = riding) with its age.
 
 ## Running the tests
 

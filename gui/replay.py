@@ -14,7 +14,8 @@ class Replay:
             self.specs[spec.id] = spec
         self.order = list(self.specs)
         self.passengers = self._passengers(rows)
-        self.segments = {eid: self._segments(eid, rows) for eid in self.order}
+        self.stops = self._stops(rows)
+        self.segments = {eid: self._segments(eid) for eid in self.order}
         self.duration = max([r["time_s"] for r in rows] + [0.0])
 
     # --- building the timeline ---------------------------------------------------------------
@@ -24,22 +25,31 @@ class Replay:
         """One entry per passenger; a retried call (R42.2) is merged into the original (R42)."""
         people = {}
         for r in rows:
-            p = people.setdefault(r["request_id"].split(".")[0],
-                                  {"src": r["src"], "assign": r["time_s"], "pickup": None,
-                                   "dropoff": None, "elevator_id": None})
+            base = r["request_id"].split(".")[0]
+            p = people.setdefault(base, {"id": base, "src": r["src"], "dst": r["dst"],
+                                         "assign": r["time_s"], "pickup": None, "dropoff": None,
+                                         "elevator_id": r["elevator_id"]})
             if r["event"] == "ASSIGN":
                 p["assign"] = min(p["assign"], r["time_s"])
+                p["elevator_id"] = r["elevator_id"]          # the latest attempt's elevator
             elif r["event"] == "PICKUP":
                 p["pickup"], p["elevator_id"] = r["time_s"], r["elevator_id"]
             else:
                 p["dropoff"] = r["time_s"]
-        return list(people.values())
+        return sorted(people.values(), key=lambda p: (p["assign"], p["id"]))
 
-    def _segments(self, eid, rows):
+    def _stops(self, rows):
+        """{elevator_id: [(door-open time, floor), ...]} in time order."""
+        stops = {eid: set() for eid in self.order}
+        for r in rows:
+            if r["event"] in ("PICKUP", "DROPOFF"):
+                stops[r["elevator_id"]].add((r["time_s"], r["floor"]))
+        return {eid: sorted(s) for eid, s in stops.items()}
+
+    def _segments(self, eid):
         """List of (start, end, from_floor, to_floor, doors_open) covering the whole run."""
         spec = self.specs[eid]
-        stops = sorted({(r["time_s"], r["floor"]) for r in rows
-                        if r["elevator_id"] == eid and r["event"] in ("PICKUP", "DROPOFF")})
+        stops = self.stops[eid]
         segs, t, floor = [], 0.0, spec.initial_floor
         for opened, f in stops:
             if segs and segs[-1][4] and f == floor:
@@ -85,3 +95,23 @@ class Replay:
 
     def delivered_at(self, t):
         return sum(1 for p in self.passengers if p["dropoff"] is not None and p["dropoff"] <= t)
+
+    def queue_at(self, eid, t):
+        """Floors the elevator will still stop at after time t, in order (consecutive repeats merged)."""
+        floors = []
+        for opened, f in self.stops[eid]:
+            if opened > t and (not floors or floors[-1] != f):
+                floors.append(f)
+        return floors
+
+    def active_requests(self, t):
+        """Passengers who have called but not arrived yet, in call order, with their status."""
+        active = []
+        for p in self.passengers:
+            if p["assign"] <= t and (p["dropoff"] is None or t < p["dropoff"]):
+                riding = p["pickup"] is not None and p["pickup"] <= t
+                active.append({"id": p["id"], "src": p["src"], "dst": p["dst"],
+                               "elevator_id": p["elevator_id"],
+                               "status": "riding" if riding else "waiting",
+                               "since": t - p["assign"]})
+        return active

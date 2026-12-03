@@ -71,3 +71,25 @@ def test_counts(run):
     assert sum(replay.waiting_at(replay.duration).values()) == 0
     first = rows[0]                                    # right after the first call: one waiting
     assert replay.waiting_at(first["time_s"]) == {first["src"]: 1}
+
+
+def test_active_requests_and_queues(config):
+    # R1 0 -> 15 and R2 0 -> 15 share E1 (worked example)
+    for e in config["building"]["elevators"]:
+        e["boarding_time_s"]["std"] = 0
+    reqs = [{"request_id": "R1", "time_s": 0.0, "src": 0, "dst": 15},
+            {"request_id": "R2", "time_s": 0.5, "src": 0, "dst": 15}]
+    replay = Replay(config, Simulator(config, reqs, InsertionDispatcher()).run().rows)
+
+    at_1 = replay.active_requests(1.0)
+    assert [(q["id"], q["status"], q["elevator_id"]) for q in at_1] == [("R1", "waiting", "E1"),
+                                                                          ("R2", "waiting", "E1")]
+    assert replay.queue_at("E1", 1.0) == [0, 15]
+    assert replay.queue_at("E2", 1.0) == []
+
+    at_10 = replay.active_requests(10.0)
+    assert {q["status"] for q in at_10} == {"riding"}
+    assert replay.queue_at("E1", 10.0) == [15]
+
+    assert replay.active_requests(31.0) == []
+    assert replay.queue_at("E1", 31.0) == []
