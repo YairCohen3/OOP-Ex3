@@ -66,6 +66,25 @@ class ElevatorSpec:
             return 2.0 * math.sqrt(distance / self.accel)
         return distance / self.speed + self.speed / self.accel
 
+    def position(self, from_floor, to_floor, elapsed):
+        """Position (in floors) `elapsed` seconds into a rest-to-rest trip. Used by the GUI."""
+        distance = abs(to_floor - from_floor)
+        total = self.travel_time(from_floor, to_floor)
+        e = min(max(elapsed, 0.0), total)
+        a, v = self.accel, self.speed
+        if distance < v * v / a:                      # triangle: accelerate half, decelerate half
+            covered = 0.5 * a * e * e if e <= total / 2 else distance - 0.5 * a * (total - e) ** 2
+        else:                                         # trapezoid: accelerate, cruise, decelerate
+            ta = v / a
+            if e <= ta:
+                covered = 0.5 * a * e * e
+            elif e <= total - ta:
+                covered = 0.5 * a * ta * ta + v * (e - ta)
+            else:
+                covered = distance - 0.5 * a * (total - e) ** 2
+        direction = 1 if to_floor >= from_floor else -1
+        return from_floor + direction * covered
+
     def dwell_time(self, n_passengers, boarding_total=None):
         """Time from stopping until ready to move: doors open + boarding/exiting + doors close.
 
