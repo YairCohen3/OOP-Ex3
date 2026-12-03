@@ -1,0 +1,128 @@
+"""The algorithm's model of one elevator. MicroPython-compatible."""
+from algorithm.stop import Stop
+
+
+class ElevatorPlan:
+    """What the algorithm believes an elevator will do.
+
+    Anchor: the next moment the elevator is at rest at `anchor_floor`, doors closed, ready to move,
+    with `onboard` passengers inside. `stops` are the planned stops after the anchor.
+
+    Rules:
+    - If `stops` is not empty, the elevator is already committed to `stops[0]`: a new stop may not be
+      inserted before it (but passengers may be merged into it).
+    - If `stops` is empty the elevator is idle, so it can leave no earlier than the current time.
+    """
+
+    def __init__(self, spec, anchor_floor, anchor_time=0.0, onboard=0, stops=None):
+        self.spec = spec
+        self.anchor_floor = anchor_floor
+        self.anchor_time = anchor_time
+        self.onboard = onboard
+        self.stops = stops if stops is not None else []
+
+    def start_time(self, now):
+        """When the plan starts: an idle elevator cannot leave in the past."""
+        if self.stops:
+            return self.anchor_time
+        return max(self.anchor_time, now)
+
+    def timeline(self, stops, now):
+        """Door-open time at each stop, or None if the capacity is exceeded anywhere."""
+        spec = self.spec
+        t = self.start_time(now)
+        floor = self.anchor_floor
+        load = self.onboard
+        times = []
+        for stop in stops:
+            t += spec.travel_time(floor, stop.floor) + spec.door_open
+            times.append(t)
+            load += stop.load_change()
+            if load > spec.capacity:
+                return None
+            t += stop.n_moving() * spec.board_mean + spec.door_close
+            floor = stop.floor
+        return times
+
+    def cost(self, stops, now):
+        """Sum of predicted drop-off times of all passengers in `stops` (None if infeasible)."""
+        times = self.timeline(stops, now)
+        if times is None:
+            return None
+        total = 0.0
+        for t, stop in zip(times, stops):
+            total += t * len(stop.dropoffs)
+        return total
+
+    def best_insertion(self, request):
+        """Cheapest feasible way to add `request` to this plan.
+
+        Returns (delta, new_stops), where delta is the increase in the total time of all passengers,
+        or None if the elevator does not serve both floors. Never modifies the plan.
+        """
+        rid, now = request["request_id"], request["time_s"]
+        src, dst = request["src"], request["dst"]
+        if not self.spec.serves(src, dst):
+            return None
+
+        base = self.cost(self.stops, now)
+        best = None
+        for after_pickup, p in self._pickup_options(rid, src):
+            for candidate in self._dropoff_options(after_pickup, p, rid, dst):
+                c = self.cost(candidate, now)
+                if c is None:
+                    continue
+                delta = c - base - now
+                if best is None or delta < best[0]:
+                    best = (delta, candidate)
+        return best
+
+    def commit(self, stops, now):
+        """Adopt `stops` as the plan (the dispatcher chose this elevator)."""
+        self.anchor_time = self.start_time(now)
+        self.stops = stops
+
+    def apply_state(self, state):
+        """Correct the model from an ElevatorState sent when the doors finished closing."""
+        if self.stops and self.stops[0].floor == state["floor"]:
+            done = self.stops.pop(0)
+            self.onboard += done.load_change()
+        self.anchor_floor = state["floor"]
+        self.anchor_time = state["time_s"]
+        if "persons" in state:
+            self.onboard = state["persons"]
+
+    def queue(self):
+        """Planned stop floors, in contract format."""
+        return [s.floor for s in self.stops]
+
+    # --- candidate generation -------------------------------------------------------------
+
+    def _copy_stops(self, stops):
+        return [s.copy() for s in stops]
+
+    def _pickup_options(self, rid, floor):
+        """Yield (stops, index of the pickup stop) for every way to add the pickup."""
+        n = len(self.stops)
+        first_slot = 1 if n else 0          # never insert a new stop before the committed stops[0]
+        for i in range(first_slot, n + 1):  # a new stop at slot i
+            stops = self._copy_stops(self.stops)
+            stops.insert(i, Stop(floor, pickups=[rid]))
+            yield stops, i
+        for k in range(n):                  # merge into an existing stop at the same floor
+            if self.stops[k].floor == floor:
+                stops = self._copy_stops(self.stops)
+                stops[k].pickups.append(rid)
+                yield stops, k
+
+    def _dropoff_options(self, stops, p, rid, floor):
+        """Yield every way to add the drop-off after pickup index `p`."""
+        for j in range(p + 1, len(stops) + 1):  # a new stop after the pickup
+            candidate = self._copy_stops(stops)
+            candidate.insert(j, Stop(floor, dropoffs=[rid]))
+            yield candidate
+        for k in range(p + 1, len(stops)):      # merge into a later stop at the same floor
+            if stops[k].floor == floor:
+                candidate = self._copy_stops(stops)
+                candidate[k].dropoffs.append(rid)
+                yield candidate
