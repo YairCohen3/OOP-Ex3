@@ -114,3 +114,11 @@ def test_apply_state_trusts_sensor(specs):
     plan = ElevatorPlan(specs["E1"], anchor_floor=0, stops=[Stop(0, pickups=["R1"])])
     plan.apply_state({"elevator_id": "E1", "time_s": 5.0, "floor": 0, "queue": [], "persons": 0})
     assert plan.onboard == 0
+
+
+def test_apply_state_drops_stops_missing_from_reported_queue(specs):
+    # The plan expects stops at 5 and 9, but the elevator reports only 9 (e.g. a passenger could not board)
+    plan = ElevatorPlan(specs["E1"], anchor_floor=0,
+                        stops=[Stop(0, pickups=["R1"]), Stop(5, dropoffs=["X"]), Stop(9, dropoffs=["R1"])])
+    plan.apply_state({"elevator_id": "E1", "time_s": 5.0, "floor": 0, "queue": [9]})
+    assert plan.queue() == [9]

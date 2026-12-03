@@ -40,7 +40,7 @@ class ElevatorPlan:
             load += stop.load_change()
             if load > spec.capacity:
                 return None
-            t += stop.n_moving() * spec.board_mean + spec.door_close
+            t += stop.n_moving() * spec.board_mean + stop.extra_s + spec.door_close
             floor = stop.floor
         return times
 
@@ -67,7 +67,7 @@ class ElevatorPlan:
 
         base = self.cost(self.stops, now)
         best = None
-        for after_pickup, p in self._pickup_options(rid, src):
+        for after_pickup, p in self._pickup_options(rid, src, now):
             for candidate in self._dropoff_options(after_pickup, p, rid, dst):
                 c = self.cost(candidate, now)
                 if c is None:
@@ -83,14 +83,31 @@ class ElevatorPlan:
         self.stops = stops
 
     def apply_state(self, state):
-        """Correct the model from an ElevatorState sent when the doors finished closing."""
+        """Correct the model from an ElevatorState sent when the doors finished closing.
+
+        1. The stop just finished is removed; the anchor moves to the reported floor and real time.
+        2. The reported `queue` is the truth: planned stops that the elevator no longer has
+           (e.g. a passenger who could not board) are dropped.
+        3. A `persons` sensor reading overrides the computed load.
+        """
         if self.stops and self.stops[0].floor == state["floor"]:
             done = self.stops.pop(0)
             self.onboard += done.load_change()
         self.anchor_floor = state["floor"]
         self.anchor_time = state["time_s"]
+        self.stops = self._keep_reported(self.stops, state["queue"])
         if "persons" in state:
             self.onboard = state["persons"]
+
+    @staticmethod
+    def _keep_reported(stops, queue):
+        """Keep the planned stops that appear, in order, in the reported queue."""
+        kept, i = [], 0
+        for stop in stops:
+            if i < len(queue) and stop.floor == queue[i]:
+                kept.append(stop)
+                i += 1
+        return kept
 
     def queue(self):
         """Planned stop floors, in contract format."""
@@ -101,7 +118,13 @@ class ElevatorPlan:
     def _copy_stops(self, stops):
         return [s.copy() for s in stops]
 
-    def _pickup_options(self, rid, floor):
+    def _closing_starts(self, now):
+        """Predicted moment the doors start closing at stops[0]."""
+        stop = self.stops[0]
+        opened = self.timeline(self.stops[:1], now)[0]
+        return opened + stop.n_moving() * self.spec.board_mean + stop.extra_s
+
+    def _pickup_options(self, rid, floor, now):
         """Yield (stops, index of the pickup stop) for every way to add the pickup."""
         n = len(self.stops)
         first_slot = 1 if n else 0          # never insert a new stop before the committed stops[0]
@@ -113,6 +136,10 @@ class ElevatorPlan:
             if self.stops[k].floor == floor:
                 stops = self._copy_stops(self.stops)
                 stops[k].pickups.append(rid)
+                if k == 0:
+                    closing = self._closing_starts(now)
+                    if now > closing:  # doors already closing: they reopen (as the simulator does)
+                        stops[0].extra_s += (now - closing) + self.spec.door_open
                 yield stops, k
 
     def _dropoff_options(self, stops, p, rid, floor):

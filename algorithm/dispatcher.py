@@ -5,7 +5,6 @@ All messages are plain dicts in the exact shape of the class contract
 """
 from algorithm.elevator_plan import ElevatorPlan
 from algorithm.elevator_spec import ElevatorSpec
-from algorithm.stop import Stop
 
 EPSILON = 0.001  # seconds. Two costs closer than this are a tie; the earlier elevator in config wins.
 
@@ -68,16 +67,20 @@ class InsertionDispatcher(PlanBasedDispatcher):
 
 
 class NearestDispatcher(PlanBasedDispatcher):
-    """Baseline: the elevator that picks the passenger up first, stops appended to its queue."""
+    """Baseline: the elevator that picks the new passenger up first.
+
+    Elevators order their own stops with the insertion routine (the simulator does the same), so
+    this baseline differs from InsertionDispatcher only in what it minimizes: the new passenger's
+    waiting time, ignoring the delay caused to everyone else.
+    """
 
     def evaluate(self, plan, request):
-        if not plan.spec.serves(request["src"], request["dst"]):
+        option = plan.best_insertion(request)
+        if option is None:
             return None
-        rid = request["request_id"]
-        stops = [s.copy() for s in plan.stops]
-        stops.append(Stop(request["src"], pickups=[rid]))
-        stops.append(Stop(request["dst"], dropoffs=[rid]))
+        _, stops = option
         times = plan.timeline(stops, request["time_s"])
-        if times is None:
-            return None
-        return times[-2], stops  # door-open time at the pickup
+        rid = request["request_id"]
+        for t, stop in zip(times, stops):
+            if rid in stop.pickups:
+                return t, stops  # door-open time at the pickup

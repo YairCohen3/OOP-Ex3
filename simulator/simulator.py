@@ -1,0 +1,91 @@
+"""Discrete-event building simulator (task 8)."""
+import heapq
+import random
+
+from algorithm.elevator_spec import ElevatorSpec
+from contract.validator import validate_config, validate_request, validate_response
+from simulator.event_log import EventLog
+from simulator.passenger import Passenger
+from simulator.sim_elevator import SimElevator
+
+# Events at the same time: elevator events first, so the dispatcher decides with the freshest state.
+PRIORITY = {"ARRIVE": 0, "DOORS_OPEN": 0, "DOORS_CLOSED": 0, "REQUEST": 1}
+
+
+class Simulator:
+    def __init__(self, config, requests, dispatcher):
+        validate_config(config)
+        for r in requests:                       # fail fast: check everything before running
+            validate_request(config, r)
+        self.config = config
+        self.dispatcher = dispatcher
+        self.rng = random.Random(config["seed"])
+        self.log = EventLog()
+        self.now = 0.0
+        self.events = []
+        self.seq = 0
+        self.elevators = {}
+        for e in config["building"]["elevators"]:
+            spec = ElevatorSpec.from_config(e)
+            self.elevators[spec.id] = SimElevator(spec)
+        self.passengers = {}
+        self.attempts = {}                       # original request_id -> number of attempts so far
+        self.replaced = set()                    # request_ids that were replaced by a retry
+        for r in requests:
+            self._add_passenger(Passenger(r["request_id"], r["time_s"], r["src"], r["dst"]))
+
+    # --- public API --------------------------------------------------------------------------
+
+    def run(self):
+        """Run until no events are left. Returns the EventLog (output.csv rows)."""
+        self.dispatcher.start(self.config)
+        while self.events:
+            time, _, _, kind, target, token = heapq.heappop(self.events)
+            self.now = time
+            if kind == "REQUEST":
+                self._request(target)
+            elif kind == "DOORS_CLOSED" and token != target.token:
+                continue                         # superseded: boarding was extended or doors reopened
+            else:
+                target.handle(kind, self)
+        stuck = [p.request_id for p in self.passengers.values()
+                 if not p.arrived and p.request_id not in self.replaced]
+        if stuck:
+            raise RuntimeError("passengers never arrived: %s" % stuck)
+        return self.log
+
+    def schedule(self, time, kind, target, token=None):
+        """Add an event. Order: (time, priority, insertion sequence) - fully deterministic."""
+        self.seq += 1
+        heapq.heappush(self.events, (time, PRIORITY[kind], self.seq, kind, target, token))
+
+    # --- services used by SimElevator ----------------------------------------------------------
+
+    def draw_boarding(self, spec):
+        """One passenger's boarding/exit time: normal(mean, std), floored at min (contract §7)."""
+        return max(self.rng.gauss(spec.board_mean, spec.board_std), spec.board_min)
+
+    def report(self, state):
+        self.dispatcher.on_state(state)
+
+    def retry(self, passenger):
+        """A passenger who could not board calls again with a new id: R42 -> R42.2 -> R42.3."""
+        base = passenger.request_id.split(".")[0]
+        attempt = self.attempts.get(base, 1) + 1
+        self.attempts[base] = attempt
+        self.replaced.add(passenger.request_id)
+        self._add_passenger(Passenger("%s.%d" % (base, attempt), self.now, passenger.src, passenger.dst))
+
+    # --- internals ---------------------------------------------------------------------------
+
+    def _add_passenger(self, p):
+        self.passengers[p.request_id] = p
+        self.schedule(p.time_s, "REQUEST", p)
+
+    def _request(self, p):
+        request = p.as_request()
+        response = self.dispatcher.on_request(request)
+        validate_response(self.config, request, response)
+        p.elevator_id = response["elevator_id"]
+        self.log.record(p, "ASSIGN", self.now, p.src)
+        self.elevators[p.elevator_id].assign(p, self)

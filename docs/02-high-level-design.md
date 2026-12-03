@@ -8,7 +8,7 @@ for, and how they communicate. Class-level details are in the low-level design (
 | # | Component | Responsible for | **Not** responsible for |
 |---|---|---|---|
 | 1 | **Request Generator** (`generator/`) | Reads `config.json` and produces a realistic list of passengers in `requests.csv` | Anything about elevators' behaviour or allocation |
-| 2 | **Simulator** (`simulator/`) | Advances time, moves elevators according to the motion model, opens/closes doors, boards and drops off passengers, forwards each request to the dispatcher, executes its answer, writes `output.csv` | **Deciding** which elevator serves a request |
+| 2 | **Simulator** (`simulator/`) | Advances time, moves elevators according to the motion model, opens/closes doors, boards and drops off passengers, forwards each request to the dispatcher, executes its answer, writes `output.csv`. Each elevator orders its own stops (contract §8, §10) | **Deciding** which elevator serves a request |
 | 3 | **Allocation algorithm** (`algorithm/`) | Given a `Request`, returns a `Response` (which elevator). Keeps an internal model of every elevator and corrects it from `ElevatorState` reports | File I/O, networking, display. It only computes, so the same code runs on the PC and on the ESP32 |
 | 4 | **ESP32 firmware** (`esp32/`) | A thin wrapper: receives messages over the network, passes them to the *same* algorithm code, sends back the answer | Any allocation logic of its own |
 | 5 | **GUI** (`gui/`) | Replays an `output.csv` as an animation | Running a simulation. It only plays back a finished run |
@@ -92,17 +92,19 @@ contract's messages:
                 ┌─────────────┴─────────────┐
                 ▼                           ▼
      ┌────────────────────┐      ┌────────────────────┐
-     │  LocalDispatcher   │      │  RemoteDispatcher  │
-     │ calls the algorithm│      │ sends JSON over the│
-     │ in-process         │      │ network, waits for │
-     └─────────┬──────────┘      │ the reply          │
-               ▼                 └─────────┬──────────┘
-        ┌────────────┐                     ▼
-        │ algorithm  │              ┌──────────────┐
-        │  (on PC)   │              │ ESP32:       │
-        └────────────┘              │ same algorithm│
+     │ InsertionDispatcher│      │  RemoteDispatcher  │
+     │ NearestDispatcher  │      │ sends JSON over the│
+     │ (run on the PC)    │      │ network, waits for │
+     └────────────────────┘      │ the reply          │
+                                 └─────────┬──────────┘
+                                           ▼
+                                    ┌──────────────┐
+                                    │ ESP32: same  │
+                                    │ algorithm    │
                                     └──────────────┘
 ```
+
+The algorithms implement `Dispatcher` themselves, so local mode needs no adapter class.
 
 The mode is a command-line option (`--dispatcher local` / `--dispatcher esp32`); the simulator code
 never changes (*program to an interface, not an implementation*). This gives:

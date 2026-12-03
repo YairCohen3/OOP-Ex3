@@ -4,6 +4,7 @@ import pytest
 
 from algorithm.dispatcher import (EPSILON, Dispatcher, InsertionDispatcher, NearestDispatcher,
                                   PlanBasedDispatcher)
+from algorithm.stop import Stop
 from contract.validator import CONTRACT_DIR, validate_response
 
 
@@ -39,11 +40,31 @@ def test_insertion_groups_both_passengers_in_e1(config):
     assert d.plans["E2"].queue() == []
 
 
-def test_nearest_sends_second_passenger_to_e2(config):
+def test_nearest_uses_the_same_routing(config):
+    # Elevators order stops by insertion, so Nearest also sees that merging R2 into E1 picks it up first
     d = NearestDispatcher()
     d.start(config)
     assert d.on_request(R1)["elevator_id"] == "E1"
-    assert d.on_request(R2)["elevator_id"] == "E2"
+    assert d.on_request(R2)["elevator_id"] == "E1"
+
+
+def busy_e1(config, cls):
+    """E1 leaving floor 10 with riders X (to 11) and A (to 20); E2 idle on floor 20."""
+    config["building"]["elevators"][1]["initial_floor"] = 20
+    d = cls()
+    d.start(config)
+    plan = d.plans["E1"]
+    plan.anchor_floor, plan.onboard = 10, 2
+    plan.stops = [Stop(11, dropoffs=["X"]), Stop(20, dropoffs=["A"])]
+    return d
+
+
+def test_algorithms_differ_when_others_would_be_delayed(config):
+    """The A/B case: E1 stops at 11 anyway and picks up first, but the extra stop at 12 delays A;
+    E2 is slower to arrive but delays nobody."""
+    r = req("R5", 0.0, 11, 12)
+    assert busy_e1(config, NearestDispatcher).on_request(r)["elevator_id"] == "E1"
+    assert busy_e1(config, InsertionDispatcher).on_request(r)["elevator_id"] == "E2"
 
 
 def test_only_eligible_elevator_is_chosen(config):

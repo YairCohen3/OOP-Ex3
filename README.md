@@ -30,7 +30,7 @@ and an ESP32 microcontroller that runs the same algorithm and talks to the simul
 | 5 | Allocation method | [`docs/04-allocation-method.md`](docs/04-allocation-method.md), [`algorithm/`](algorithm/) | ✅ |
 | 6 | Simulation parameters (JSON) | [`contract/`](contract/) | ✅ agreed by the class |
 | 7 | Request list + auto-generator | [`generator/`](generator/) – `python -m generator --help` | ✅ |
-| 8 | Simulator + GUI | `simulator/`, `gui/` | ⏳ |
+| 8 | Simulator + GUI | [`simulator/`](simulator/) – `python -m simulator --help`, `gui/` | simulator ✅, GUI ⏳ |
 | 9 | Testing strategy | `docs/05-testing-strategy.md`, `tests/` | ⏳ |
 | 10 | Simulator output format | [`contract/CONTRACT.he.md`](contract/CONTRACT.he.md) §12 | ✅ agreed by the class |
 | 11 | Allocation on ESP32 | `esp32/` | ⏳ |
@@ -41,6 +41,14 @@ and an ESP32 microcontroller that runs the same algorithm and talks to the simul
 - Python 3.10+
 - `pip install -r requirements.txt`
 - For the ESP32: MicroPython firmware and `mpremote`
+
+## Quick start
+
+```bash
+pip install -r requirements.txt
+python -m generator --config contract/example.config.json --out requests.csv --pattern up_peak
+python -m simulator --config contract/example.config.json --requests requests.csv --out output.csv --algorithm insertion
+```
 
 ## Running the tests
 

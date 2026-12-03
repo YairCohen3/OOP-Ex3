@@ -100,3 +100,8 @@ def validate_response(config, request, response):
     if response["elevator_id"] not in elevators_serving(config, request["src"], request["dst"]):
         raise ContractError(
             f"elevator {response['elevator_id']} does not serve both {request['src']} and {request['dst']}")
+
+
+def validate_output_row(row):
+    """Validate one output.csv row (OutputCsvRow) against the schema."""
+    _schema_validate(row, "OutputCsvRow")
