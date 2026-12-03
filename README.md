@@ -48,6 +48,7 @@ and an ESP32 microcontroller that runs the same algorithm and talks to the simul
 pip install -r requirements.txt
 python -m generator --config contract/example.config.json --out requests.csv --pattern up_peak
 python -m simulator --config contract/example.config.json --requests requests.csv --out output.csv --algorithm insertion
+python -m analysis output.csv            # metrics; pass several files to compare
 ```
 
 ## Running the tests
