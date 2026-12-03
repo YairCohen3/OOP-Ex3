@@ -26,7 +26,7 @@ and an ESP32 microcontroller that runs the same algorithm and talks to the simul
 | 1 | Construct a repo | this repo | ✅ |
 | 2 | Define the optimization problem | [`docs/01-problem-definition.md`](docs/01-problem-definition.md) | ✅ |
 | 3 | High-level design | [`docs/02-high-level-design.md`](docs/02-high-level-design.md) | ✅ |
-| 4 | Low-level design | `docs/03-low-level-design.md` | ⏳ |
+| 4 | Low-level design | [`docs/03-low-level-design.md`](docs/03-low-level-design.md) | ✅ |
 | 5 | Allocation method | `docs/04-allocation-method.md`, `algorithm/` | ⏳ |
 | 6 | Simulation parameters (JSON) | [`contract/`](contract/) | ✅ agreed by the class |
 | 7 | Request list + auto-generator | `generator/` | ⏳ |
