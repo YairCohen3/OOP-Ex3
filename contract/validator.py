@@ -31,12 +31,21 @@ def floors_to_set(floors):
     return expand_floors(floors)
 
 
+_validators = {}  # definition name -> compiled validator, built once (validating thousands of requests)
+
+
+def _validator(definition):
+    if definition not in _validators:
+        schema = load_schema()
+        if definition is not None:
+            schema = {**schema, "$ref": f"#/$defs/{definition}"}
+        _validators[definition] = jsonschema.Draft202012Validator(schema)
+    return _validators[definition]
+
+
 def _schema_validate(instance, definition=None):
-    schema = load_schema()
-    if definition is not None:
-        schema = {**schema, "$ref": f"#/$defs/{definition}"}
     try:
-        jsonschema.validate(instance, schema, cls=jsonschema.Draft202012Validator)
+        _validator(definition).validate(instance)
     except jsonschema.ValidationError as e:
         raise ContractError(f"schema violation at {list(e.absolute_path)}: {e.message}") from e
 
