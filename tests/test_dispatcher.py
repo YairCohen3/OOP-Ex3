@@ -1,0 +1,105 @@
+import json
+
+import pytest
+
+from algorithm.dispatcher import (EPSILON, Dispatcher, InsertionDispatcher, NearestDispatcher,
+                                  PlanBasedDispatcher)
+from contract.validator import CONTRACT_DIR, validate_response
+
+
+@pytest.fixture
+def config():
+    with open(CONTRACT_DIR / "example.config.json", encoding="utf-8") as f:
+        return json.load(f)
+
+
+def req(rid, t, src, dst):
+    return {"request_id": rid, "time_s": t, "src": src, "dst": dst}
+
+
+R1 = req("R1", 0.0, 0, 15)
+R2 = req("R2", 0.5, 0, 15)
+
+
+def test_interface_methods_must_be_implemented():
+    d = Dispatcher()
+    for call in (lambda: d.start({}), lambda: d.on_request({}), lambda: d.on_state({})):
+        with pytest.raises(NotImplementedError):
+            call()
+
+
+# --- worked example, docs/04-allocation-method.md §4.2 ---------------------------------------
+
+def test_insertion_groups_both_passengers_in_e1(config):
+    d = InsertionDispatcher()
+    d.start(config)
+    assert d.on_request(R1)["elevator_id"] == "E1"
+    assert d.on_request(R2)["elevator_id"] == "E1"
+    assert d.plans["E1"].queue() == [0, 15]
+    assert d.plans["E2"].queue() == []
+
+
+def test_nearest_sends_second_passenger_to_e2(config):
+    d = NearestDispatcher()
+    d.start(config)
+    assert d.on_request(R1)["elevator_id"] == "E1"
+    assert d.on_request(R2)["elevator_id"] == "E2"
+
+
+def test_only_eligible_elevator_is_chosen(config):
+    for cls in (InsertionDispatcher, NearestDispatcher):
+        d = cls()
+        d.start(config)
+        assert d.on_request(req("R1", 0, 0, 5))["elevator_id"] == "E1"  # E2 skips floor 5
+
+
+def test_responses_follow_the_contract(config):
+    d = InsertionDispatcher()
+    d.start(config)
+    for r in (R1, R2, req("R3", 1.0, 12, 3)):
+        validate_response(config, r, d.on_request(r))
+
+
+def test_on_state_reaches_the_right_plan(config):
+    d = InsertionDispatcher()
+    d.start(config)
+    d.on_request(R1)
+    d.on_state({"elevator_id": "E1", "time_s": 6.1, "floor": 0, "queue": [15]})
+    assert d.plans["E1"].anchor_time == 6.1
+    assert d.plans["E1"].queue() == [15]
+    assert d.plans["E2"].anchor_time == 0.0
+
+
+# --- tie-breaking ------------------------------------------------------------------------------
+
+class FixedCosts(PlanBasedDispatcher):
+    """Test double: each elevator reports a preset cost."""
+
+    def __init__(self, costs):
+        self.costs = costs
+
+    def evaluate(self, plan, request):
+        return self.costs[plan.spec.id], []
+
+
+def choose(config, costs):
+    d = FixedCosts(costs)
+    d.start(config)
+    return d.on_request(R1)["elevator_id"]
+
+
+def test_exact_tie_goes_to_first_in_config(config):
+    assert choose(config, {"E1": 30.0, "E2": 30.0}) == "E1"
+
+
+def test_difference_below_epsilon_is_a_tie(config):
+    assert choose(config, {"E1": 30.0, "E2": 30.0 - EPSILON / 2}) == "E1"
+
+
+def test_difference_above_epsilon_wins(config):
+    assert choose(config, {"E1": 30.0, "E2": 30.0 - 2 * EPSILON}) == "E2"
+
+
+def test_config_order_decides_not_the_id(config):
+    config["building"]["elevators"].reverse()  # E2 is now listed first
+    assert choose(config, {"E1": 30.0, "E2": 30.0}) == "E2"
