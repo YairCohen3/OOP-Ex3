@@ -9,6 +9,8 @@ from pathlib import Path
 
 import jsonschema
 
+from algorithm.elevator_spec import expand_floors
+
 CONTRACT_DIR = Path(__file__).resolve().parent
 SCHEMA_PATH = CONTRACT_DIR / "elevator-contract.schema.json"
 
@@ -24,11 +26,9 @@ def load_schema():
 
 def floors_to_set(floors):
     """Expand a `Floors` value (range object or explicit array) into a set of ints."""
-    if isinstance(floors, dict):
-        if floors["max"] < floors["min"]:
-            raise ContractError(f"floors range has max < min: {floors}")
-        return set(range(floors["min"], floors["max"] + 1))
-    return set(floors)
+    if isinstance(floors, dict) and floors["max"] < floors["min"]:
+        raise ContractError(f"floors range has max < min: {floors}")
+    return expand_floors(floors)
 
 
 def _schema_validate(instance, definition=None):
