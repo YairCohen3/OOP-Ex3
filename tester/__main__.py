@@ -5,6 +5,7 @@
     python -m tester run --link usb  --port COM5
     python -m tester run --link ble  [--ble-name ELEVATOR]
     python -m tester report          # comparison table of all links measured so far
+    python -m tester plot            # charts in docs/images (needs matplotlib)
 """
 import argparse
 import json
@@ -46,7 +47,14 @@ def main():
     r.add_argument("--note", default="", help="free text saved with the results, e.g. distance")
     r.add_argument("--tag", default="", help="suffix for the result name, e.g. v2 -> wifi_v2")
     sub.add_parser("report", help="print and save the comparison table")
+    sub.add_parser("plot", help="charts for why_wifi.md (needs matplotlib)")
     args = p.parse_args()
+
+    if args.command == "plot":
+        from tester.plots import plot_all
+        for path in plot_all(OUT, "docs/images"):
+            print("wrote", path)
+        return
 
     if args.command == "report":
         table = markdown(load(OUT))

@@ -3,3 +3,4 @@ esptool>=4.7      # flash MicroPython
 mpremote>=1.22    # copy files to the board
 pyserial>=3.5     # USB link
 bleak>=0.22       # BLE link
+matplotlib>=3.8   # charts: python -m tester plot
