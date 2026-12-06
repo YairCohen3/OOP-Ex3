@@ -31,7 +31,7 @@ def test_empty_timeline(specs):
     assert idle_plan(specs["E1"]).timeline([], 0.0) == []
 
 
-# --- worked example, docs/04-allocation-method.md §4.2 ---------------------------------------
+# --- worked example, docs/04-allocation-method.md, worked example ---------------------------------------
 
 def test_r1_delta_per_elevator(specs):
     d1, _ = idle_plan(specs["E1"]).best_insertion(R1)

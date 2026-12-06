@@ -75,7 +75,7 @@ def test_dwell_with_actual_boarding(specs):
 
 
 def test_worked_example_r1(specs):
-    """docs/04-allocation-method.md §4.2: R1 (t=0, 0 -> 15) arrives at 29.12 with E1, 33.63 with E2."""
+    """docs/04-allocation-method.md, worked example: R1 (t=0, 0 -> 15) arrives at 29.12 with E1, 33.63 with E2."""
     def arrival(e):
         doors_open_at_0 = e.travel_time(e.initial_floor, 0) + e.door_open
         depart_0 = doors_open_at_0 + e.board_mean + e.door_close

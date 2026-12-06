@@ -1,92 +1,61 @@
-# ESP32 – running the algorithm on the board (task 11)
+# ESP32 – the algorithm on the board
 
-Board: **Waveshare ESP32-C6-Zero**, MicroPython. The same `algorithm/` code as on the PC runs on the
-board; `main.py` serves it over **Wi-Fi**, **BLE** or **USB-C**, chosen in `settings.py`.
-Commands below are for **Windows** (PowerShell), run from the repository root.
+Board: **Waveshare ESP32-C6-Zero**, MicroPython 1.29. The same `algorithm/` code as on the PC runs
+on the board; `main.py` serves it over the link set in `settings.py` (**Wi-Fi** by default, see
+[`why_wifi.md`](../why_wifi.md)). Commands are for Windows PowerShell, from the repository root
+(use `py` if `python`/`pip` are not on the PATH).
 
-## 1. One-time setup
-
-```powershell
-pip install -r requirements-esp32.txt
-python -m mpremote connect list          # find the board's port, e.g. COM5
-```
-
-## 2. Flash MicroPython (once)
-
-1. Download the latest **ESP32_GENERIC_C6** `.bin` from <https://micropython.org/download/ESP32_GENERIC_C6/>.
-2. Flash it (address `0x0` for the C6):
+## 1. Setup (once)
 
 ```powershell
-python -m esptool --chip esp32c6 --port COM5 erase_flash
-python -m esptool --chip esp32c6 --port COM5 write_flash 0x0 ESP32_GENERIC_C6-<version>.bin
+py -m pip install -r requirements-esp32.txt
+py -m mpremote connect list                      # find the port, e.g. COM3
 ```
 
-If esptool cannot connect: hold **BOOT**, press and release **RESET**, release **BOOT**, retry.
-After flashing, press **RESET** once.
-
-## 3. Upload the firmware for one transport
+Download the `ESP32_GENERIC_C6` `.bin` from <https://micropython.org/download/ESP32_GENERIC_C6/>
+and flash it at address `0x0`:
 
 ```powershell
-python -m esp32.upload --port COM5 --transport usb     # or wifi / ble
+py -m esptool --chip esp32c6 --port COM3 erase_flash
+py -m esptool --chip esp32c6 --port COM3 write_flash 0x0 ESP32_GENERIC_C6-<version>.bin
 ```
 
-This copies `algorithm/` and the device files, sets `TRANSPORT`, runs a **self-test on the board**
-(start + one request must answer `E1`) and restarts it. `SELF-TEST PASSED` = the algorithm runs on
-the ESP32.
+If esptool cannot connect: hold **BOOT**, press **RESET**, release **BOOT**.
 
-## 4. Run the experiment (one transport at a time)
-
-| Transport | Upload with | Then | Run |
-|---|---|---|---|
-| baseline (no device) | – | – | `python -m tester run --link local` |
-| USB-C | `--transport usb` | close any serial monitor | `python -m tester run --link usb --port COM5` |
-| Wi-Fi | `--transport wifi` | connect Windows Wi-Fi to **ELEVATOR-ESP32** (password `elevator123`) | `python -m tester run --link wifi` |
-| BLE | `--transport ble` | Bluetooth on (no pairing needed) | `python -m tester run --link ble` |
-
-The board stays connected by USB for power in every test; only the data path changes.
-While connected to the board's Wi-Fi the PC has no internet – reconnect afterwards.
-
-Finally:
+## 2. Upload
 
 ```powershell
-python -m tester report        # writes results/transport/report.md
+py -m esp32.upload --port COM3 --transport wifi      # or usb / ble
 ```
 
-Commit and push the `results/transport/` folder.
+Copies `algorithm/` and the device files, sets the transport, runs a self-test on the board
+(must answer `E1`) and restarts it. The log goes to `results/transport/upload_<transport>.log`.
 
-## What is recorded (all in `results/transport/`)
+## 3. Connect and run
 
-| File | Content |
-|---|---|
-| `requests.csv` | The requests every link is tested on (generated once, reused) |
-| `upload_<transport>.log` | Upload commands and the on-board self-test output |
-| `<link>.json` | Summary: correctness, times, errors, **device** (MicroPython version, chip, float precision) and **environment** (date, PC, Python, git commit, `--note`) |
-| `<link>_messages.csv` | Every message: type, bytes, round-trip time, device compute time |
-| `report.md` | Comparison table of all links + conditions |
+| Link | Before running | Run |
+|---|---|---|
+| Wi-Fi | join **ELEVATOR-ESP32** (password `elevator123`); `Test-NetConnection 192.168.4.1 -Port 5000` must be `True` | `py -m tester run --link wifi` |
+| USB | close any serial monitor | `py -m tester run --link usb --port COM3` |
+| BLE | Bluetooth on, no pairing | `py -m tester run --link ble` |
+| none | – | `py -m tester run --link local` |
 
-Add context to a run with `--note`, e.g. `python -m tester run --link ble --note "laptop 1 m from board"`.
+Add `--note "..."` to record conditions and `--tag v2` to keep several versions of one link.
+Then `py -m tester report` and `py -m tester plot`. While on the board's Wi-Fi the PC has no
+internet (`git pull` first).
 
-## What the tester measures
+## Recorded in `results/transport/`
 
-The same generated `requests.csv` (10 min, `lunch`) is simulated 3 times through the link:
-
-- **Correctness** – each run's `output.csv` must be identical to the local run.
-- **Round-trip time** per message (mean, p50, p95, max) and the board's own **compute time**, so
-  transport time = RTT − compute.
-- **Messages per second** (stop-and-wait: 1000 / mean RTT).
-- **Connect time** and **errors / timeouts**.
-- **Echo sweep** – round trip for 16, 64, 256 and 1024-byte payloads (BLE splits long messages
-  into packets).
+`requests.csv` (same for every link), `upload_<t>.log`, `<link>.json` (summary, device and PC
+details, git commit, note), `<link>_messages.csv` (every message), `report.md`.
 
 ## Files
 
 | File | Runs on | Role |
 |---|---|---|
-| `protocol.py` | board and PC | Handles one JSON line: `start` / `request` / `state` / `echo`; adds `compute_us` |
-| `device_links.py` | board | `WifiLink` (access point + TCP), `BleLink` (Nordic UART Service), `UsbLink` (stdin/stdout) |
-| `main.py` | board | Boot entry: pick the link from `settings.py`, serve forever |
-| `settings.py` | board | Transport, access-point name/password, BLE name |
-| `upload.py` | PC | Copy files, set transport, self-test |
-| `../simulator/links.py` | PC | The matching PC side of each link |
-| `../simulator/remote_dispatcher.py` | PC | `Dispatcher` that forwards every call over a link |
-| `../tester/` | PC | The experiment and the comparison report |
+| `protocol.py` | board + PC | one JSON line in, one out: `start`, `request`, `state`, `echo`, `info`; adds `compute_us` |
+| `device_links.py` | board | `WifiLink` (AP + TCP, chunked reads, no Nagle), `BleLink` (Nordic UART), `UsbLink` |
+| `main.py`, `settings.py` | board | boot entry and configuration |
+| `upload.py` | PC | upload + self-test |
+| `../simulator/links.py`, `../simulator/remote_dispatcher.py` | PC | PC side of each link; `Dispatcher` over a link |
+| `../tester/` | PC | the measurement and report |

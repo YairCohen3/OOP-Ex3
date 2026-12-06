@@ -29,7 +29,7 @@ def test_interface_methods_must_be_implemented():
             call()
 
 
-# --- worked example, docs/04-allocation-method.md §4.2 ---------------------------------------
+# --- worked example, docs/04-allocation-method.md, worked example ---------------------------------------
 
 def test_insertion_groups_both_passengers_in_e1(config):
     d = InsertionDispatcher()

@@ -1,134 +1,73 @@
 # 2. High-Level Design
 
-This document describes the main software components of the system, what each one is responsible
-for, and how they communicate. Class-level details are in the low-level design (task 4).
+## Components
 
-## 2.1 Components
-
-| # | Component | Responsible for | **Not** responsible for |
-|---|---|---|---|
-| 1 | **Request Generator** (`generator/`) | Reads `config.json` and produces a realistic list of passengers in `requests.csv` | Anything about elevators' behaviour or allocation |
-| 2 | **Simulator** (`simulator/`) | Advances time, moves elevators according to the motion model, opens/closes doors, boards and drops off passengers, forwards each request to the dispatcher, executes its answer, writes `output.csv`. Each elevator orders its own stops (contract §8, §10) | **Deciding** which elevator serves a request |
-| 3 | **Allocation algorithm** (`algorithm/`) | Given a `Request`, returns a `Response` (which elevator). Keeps an internal model of every elevator and corrects it from `ElevatorState` reports | File I/O, networking, display. It only computes, so the same code runs on the PC and on the ESP32 |
-| 4 | **ESP32 firmware** (`esp32/`) | A thin wrapper: receives messages over the network, passes them to the *same* algorithm code, sends back the answer | Any allocation logic of its own |
-| 5 | **GUI** (`gui/`) | Replays an `output.csv` as an animation | Running a simulation. It only plays back a finished run |
-| 6 | **Analysis** (`analysis/`) | Computes metrics from `output.csv` (mean/max total time, waiting time, 95th percentile) and compares algorithms | |
-| – | **Contract module** (`contract/`) | Shared by all components: schema and validation of the 8 rules of contract §13 | |
-
-**GUI separate from the simulator:** simulations run headless at full speed, the GUI can replay any
-contract-compliant `output.csv` (including other groups'), and a run can be scrubbed back and forth.
-
-## 2.2 Data flow
-
-```
-   config.json
-       │
-       ├──────────────┐
-       ▼              │
- ┌───────────┐        │
- │ Generator │        │
- └─────┬─────┘        │
-       │ requests.csv │
-       ▼              ▼
- ┌─────────────────────────┐   Request ──►    ┌────────────┐
- │        Simulator        │                  │ Dispatcher │
- │                         │  ◄── Response    │ (algorithm)│
- │                         │                  │            │
- │                         │  ElevatorState ► │            │
- └────────────┬────────────┘                  └────────────┘
-              │ output.csv
-       ┌──────┴──────┐
-       ▼             ▼
-   ┌───────┐   ┌──────────┐
-   │  GUI  │   │ Analysis │
-   └───────┘   └──────────┘
-```
-
-1. **Prepare** – the generator writes `requests.csv` from `config.json`.
-2. **Initialize** – the simulator validates both files (*fail fast*) and passes `config` to the
-   dispatcher, so both start from the same state (every elevator at `initial_floor`, doors closed).
-3. **Run** – at each request's time: `Request` → dispatcher → `Response` (validated, `ASSIGN` row).
-   Elevators move along their queues; `PICKUP` / `DROPOFF` rows are written when doors finish
-   opening; `ElevatorState` is sent as defined in 2.3.
-4. **Finish** – the simulator writes `output.csv`; the GUI replays it and the analysis computes metrics.
-
-**Files vs. messages.** File-based components run independently. The simulator and dispatcher must
-exchange messages turn by turn because:
-
-1. **Circular dependency** – answering request *k* requires the elevators' state at *t_k*, which
-   exists only after the simulator has executed the previous answers.
-2. **Keeping the problem online** – the simulator releases each request only at its time. A
-   dispatcher that saw the whole file in advance would solve the easier offline problem, and its
-   results would not be comparable.
-
-## 2.3 When `ElevatorState` is sent
-
-The simulator sends an `ElevatorState` for an elevator **at the moment its doors finish closing at
-each stop**, i.e. when it is ready to move. No report is sent at `t = 0`: the initial state is known
-from `initial_floor`.
-
-**Why this is sufficient.** Travel and door times are deterministic, so the dispatcher's model can
-drift only at stops: random boarding/exit times (it plans with the mean) and a passenger count that
-differs from the plan. A report at the end of every stop corrects the model exactly when a deviation
-appears; until the next stop the model is exact. `queue: []` means the elevator is idle.
-(A real device may also report on every floor passed, to catch faults while moving.)
-
-## 2.4 Two operating modes: the `Dispatcher` interface
-
-The simulator talks only to a `Dispatcher` interface with three operations that mirror the
-contract's messages:
-
-| Operation | Receives | Returns |
+| Component | Does | Does not |
 |---|---|---|
-| `start(config)` | `SimulationConfig` | – |
-| `on_request(request)` | `Request` | `Response` |
-| `on_state(state)` | `ElevatorState` | – |
+| **Generator** (`generator/`) | `config.json` → realistic `requests.csv` | know anything about elevators' behaviour |
+| **Simulator** (`simulator/`) | Advances time, moves elevators, opens doors, boards passengers, asks the dispatcher, writes `output.csv` | decide which elevator serves a request |
+| **Algorithm** (`algorithm/`) | `Request` → `Response`; keeps a model of every elevator, corrected by `ElevatorState` | file I/O, networking, display – so the same code runs on the ESP32 |
+| **ESP32 firmware** (`esp32/`) | Serves the same algorithm over Wi-Fi, BLE or USB | any allocation logic of its own |
+| **GUI** (`gui/`) | Replays an `output.csv` as an animation | run simulations |
+| **Analysis / experiments** (`analysis/`, `experiments/`) | Metrics from any `output.csv`; algorithm comparison | |
+| **Tester** (`tester/`) | Measures each PC ↔ ESP32 link | |
+| **Contract** (`contract/`) | Schema, the 8 rules of §13, CSV reading/writing | |
+
+The GUI is separate from the simulator so that hundreds of runs can execute without a screen, and
+so that it can replay any contract-compliant `output.csv`, including other groups' files.
+
+## Data flow
 
 ```
-                     ┌──────────────────┐
-  Simulator ───────► │    Dispatcher    │  ◄── the only thing the simulator knows
-                     │   (interface)    │
-                     └────────┬─────────┘
-                ┌─────────────┴─────────────┐
-                ▼                           ▼
-     ┌────────────────────┐      ┌────────────────────┐
-     │ InsertionDispatcher│      │  RemoteDispatcher  │
-     │ NearestDispatcher  │      │ sends JSON over the│
-     │ (run on the PC)    │      │ network, waits for │
-     └────────────────────┘      │ the reply          │
-                                 └─────────┬──────────┘
-                                           ▼
-                                    ┌──────────────┐
-                                    │ ESP32: same  │
-                                    │ algorithm    │
-                                    └──────────────┘
+ config.json ──► Generator ──► requests.csv
+      │                             │
+      └────────────► Simulator ◄────┘
+                        │  ▲
+              Request   │  │  Response
+        ElevatorState   ▼  │
+                     Dispatcher (PC or ESP32)
+                        │
+                   output.csv ──► GUI / Analysis
 ```
 
-The algorithms implement `Dispatcher` themselves, so local mode needs no adapter class.
+1. The simulator validates `config.json` and `requests.csv` before running (fail fast) and sends
+   `config` to the dispatcher, so both start from the same state.
+2. At each request's time: `Request` → `Response` (validated) → `ASSIGN` row.
+3. Elevators move; `PICKUP` / `DROPOFF` rows are written when doors finish opening.
+4. At the end the simulator writes `output.csv`.
 
-The mode is a command-line option (`--dispatcher local` / `--dispatcher esp32`); the simulator code
-never changes (*program to an interface, not an implementation*). This gives:
+**Files between the generator, simulator and GUI; messages between simulator and dispatcher.**
+The dispatcher needs the elevators' state at each request, which exists only after the simulator
+executed the previous answers, so the two must alternate. Releasing requests one at a time also
+keeps the problem online: a dispatcher that saw the whole file would be solving an easier problem.
 
-- **Verification** – both modes must produce an identical `output.csv` for the same input.
-- **Extensibility** – another transport (e.g. BLE) is just another `Dispatcher` implementation.
-- **Comparing algorithms** (*Strategy pattern*) – e.g. `--algorithm smart` vs. a `nearest` baseline,
-  on the same requests and seed.
+## Who orders the stops
 
-## 2.5 Communication with the ESP32
+`Response` only names the elevator (§10) and the elevator reports its own `queue` (§8). So the
+dispatcher chooses the elevator and **each elevator orders its own stops**, using the same
+insertion routine as the algorithm. Both sides therefore predict the same route.
 
-**Hardware:** Waveshare ESP32-C6-Zero (ESP32-C6, single-core RISC-V up to 160 MHz, 512 KB SRAM,
-Wi-Fi 6 at 2.4 GHz only, Bluetooth 5 LE), running MicroPython (`ESP32_GENERIC_C6` firmware).
+## When `ElevatorState` is sent
 
-**Planned transport: Wi-Fi.**
+When an elevator's **doors finish closing** at a stop. Travel and door times are deterministic,
+so the model can only drift at stops (random boarding times, passenger count). A report at the end
+of every stop corrects it exactly when needed. `queue: []` means idle.
 
-| | Wi-Fi | BLE |
-|---|---|---|
-| PC side | Standard TCP/HTTP, easy to debug | Adapter + OS-dependent library |
-| Message size | No practical limit | ~20-byte packets; JSON must be fragmented |
-| Power | Higher | Very low (irrelevant: the board is USB/mains powered) |
+## The `Dispatcher` interface
 
-**Network caveat:** university networks (eduroam) may block the board; use a 2.4 GHz phone hotspot
-or run the ESP32 as an access point.
+```
+Simulator ──► Dispatcher: start(config) · on_request(request) · on_state(state)
+                 ▲
+     ┌───────────┼──────────────────┐
+ Insertion    Nearest        RemoteDispatcher ──link──► ESP32 (same algorithm)
+```
 
-**Decision deferred to task 11.** The message *content* is fixed by the contract and the transport is
-hidden behind `Dispatcher`, so transport details are decided with the board in hand.
+The simulator knows only the interface, so the same simulation runs with the algorithm on the PC
+or on the board, and new algorithms or links are added without touching it. Both modes must give
+an identical `output.csv`.
+
+## ESP32 link
+
+Board: Waveshare ESP32-C6-Zero, MicroPython 1.29. We measured USB-C, Wi-Fi and BLE with the same
+simulation and chose **Wi-Fi** (board as access point, TCP, one JSON message per line): 12× faster
+than BLE per message and fast for large messages too. Details: [`why_wifi.md`](../why_wifi.md).

@@ -1,114 +1,79 @@
 # 1. The Optimization Problem
 
-This document defines formally the problem of allocating an elevator to a destination-dispatch
-request. All notation follows the shared class contract ([`contract/CONTRACT.he.md`](../contract/CONTRACT.he.md)).
+## Setting
 
-## 1.1 Informal statement
+A building has several elevators and uses **destination dispatch**: a passenger enters the
+destination floor before boarding, so the system knows both floors at call time. The system must
+answer immediately with an elevator, and the answer is final. We want passengers to reach their
+destination as fast as possible.
 
-A building has several elevators. Passengers arrive over time. Each passenger enters their
-destination floor *before* boarding (destination dispatch), so at the moment of the call the system
-knows both the source and the destination. The system must immediately and irrevocably tell the
-passenger which elevator will serve them. The goal is to minimize the total time passengers spend
-from the call until they arrive at their destination.
+## Inputs
 
-## 1.2 Inputs
+**Floors** $F$ (negative = basement, 0 = ground) and **elevators** $E$. For each elevator $e$
+(contract key in brackets):
 
-**Building.** A set of floors $F \subset \mathbb{Z}$ (negative = basement, 0 = ground).
+| | |
+|---|---|
+| $F_e \subseteq F$ | floors it stops at (`floors`) |
+| $f^0_e$ | position at $t=0$, idle, doors closed (`initial_floor`) |
+| $C_e$, $W_e$ | max passengers (`max_persons`), max load (`max_weight_kg`) |
+| $v_e$, $a_e$ | max speed, acceleration = deceleration, in floors/s and floors/s² |
+| $\tau^{open}_e$, $\tau^{close}_e$ | door times (`door_open_s`, `door_close_s`) |
+| $\beta_e \sim \max(\mathcal N(\mu_e,\sigma_e^2), m_e)$ | boarding/exit time per passenger (`boarding_time_s`) |
 
-**Elevators.** A set $E$. Each elevator $e \in E$ has:
+**Requests** arrive **online**: $r_i = (t_i, s_i, d_i)$, one passenger at time $t_i$ from floor
+$s_i$ to $d_i \neq s_i$. At $t_i$ nothing is known about later requests.
 
-| Symbol | Contract key | Meaning |
-|---|---|---|
-| $F_e \subseteq F$ | `floors` | floors where $e$ can stop |
-| $f_e^0 \in F_e$ | `initial_floor` | position at $t=0$, idle, doors closed |
-| $C_e$ | `max_persons` | passenger capacity |
-| $W_e$ | `max_weight_kg` | weight capacity |
-| $v_e$ | `max_speed_floors_per_s` | maximum speed (floors/s) |
-| $a_e$ | `acceleration_floors_per_s2` | acceleration = deceleration (floors/s²) |
-| $\tau^{open}_e,\ \tau^{close}_e$ | `door_open_s`, `door_close_s` | door times |
-| $\beta_e \sim \max(\mathcal{N}(\mu_e,\sigma_e^2),\ m_e)$ | `boarding_time_s` | boarding/exit time per passenger (random) |
+## Decisions
 
-**Requests.** A sequence $R = (r_1, r_2, \dots)$ revealed **online**, ordered by time. Each request is
-$r_i = (t_i, s_i, d_i)$: at time $t_i$ one passenger at floor $s_i$ asks to go to floor $d_i \neq s_i$.
-At time $t_i$ nothing is known about $r_{i+1}, r_{i+2}, \dots$
+1. **Assignment:** at $t_i$ choose $x_i \in E_i = \{e : s_i \in F_e \wedge d_i \in F_e\}$. Final.
+2. **Routing:** the order of each elevator's stops. A new passenger adds a pickup at $s_i$ and a
+   drop-off at $d_i$, or joins existing stops on those floors.
 
-## 1.3 Decision variables
+## Times
 
-1. **Assignment.** When $r_i$ arrives, choose $x_i \in E_i$ where
-   $E_i = \{ e \in E : s_i \in F_e \wedge d_i \in F_e \}$ is the set of *eligible* elevators.
-   The choice is made at time $t_i$ and is **final** (contract §10).
-2. **Routing.** For every elevator, the order of its stops (its `queue`). Adding $r_i$ to elevator $x_i$
-   means inserting a pickup stop at $s_i$ and a drop-off stop at $d_i$ into its queue, or merging them
-   into stops that already exist at those floors.
+For passenger $i$: $P_i$ = doors fully open at $s_i$ (`PICKUP`), $D_i$ = doors fully open at
+$d_i$ (`DROPOFF`).
 
-## 1.4 Derived quantities
+- waiting $w_i = P_i - t_i$, travel $u_i = D_i - P_i$, **total $T_i = D_i - t_i$**
 
-For passenger $i$ (contract §12):
-
-- $P_i$ – the time the doors are fully open at $s_i$ when the passenger boards (`PICKUP`)
-- $D_i$ – the time the doors are fully open at $d_i$ (`DROPOFF`)
-- Waiting time $w_i = P_i - t_i$
-- Travel time $u_i = D_i - P_i$
-- **Total time $T_i = D_i - t_i = w_i + u_i$**
-
-**Travel time between stops.** Under the contract's motion model (constant acceleration up to
-$v_e$, cruise, symmetric deceleration), a trip of $\Delta$ floors from rest to rest takes
+**Travel** of $\Delta$ floors, rest to rest (accelerate, cruise, decelerate):
 
 $$
-\text{travel}_e(\Delta) =
-\begin{cases}
-2\sqrt{\Delta / a_e}, & \Delta < v_e^2 / a_e \quad \text{(never reaches max speed)}\\[4pt]
-\dfrac{\Delta}{v_e} + \dfrac{v_e}{a_e}, & \Delta \ge v_e^2 / a_e
-\end{cases}
+\text{travel}(\Delta)=\begin{cases}2\sqrt{\Delta/a} & \Delta < v^2/a \\ \Delta/v + v/a & \text{otherwise}\end{cases}
 $$
 
-**Time spent at a stop** where $k_{out}$ passengers exit and $k_{in}$ board:
+**Stop** with $k$ passengers moving in or out: $\tau^{open} + \sum_{j=1}^{k}\beta_j + \tau^{close}$.
 
-$$
-\text{dwell} = \tau^{open}_e + \sum_{j=1}^{k_{out}+k_{in}} \beta_{e,j} + \tau^{close}_e
-$$
+Every stop delays everyone already inside and everyone still waiting further along the route.
+For E1 an extra stop on a long trip costs at least $v/a + \tau^{open} + \tau^{close} \approx 7.2$ s,
+which is why grouping passengers with the same destination pays off.
 
-Every stop costs at least $\tau^{open}+\tau^{close}$ plus the boarding times, so it delays
-**every passenger already in the car and every passenger still waiting further down the queue**.
-That is why grouping passengers with the same destination saves time.
+## Constraints
 
-## 1.5 Constraints
+1. **Eligibility:** $x_i \in E_i$.
+2. **Precedence:** $t_i \le P_i < D_i$.
+3. **Capacity:** at most $C_e$ passengers on board. The contract has no passenger weight, so
+   $W_e$ can only be enforced from the `load_kg` sensor.
+4. **Physics:** the motion model above; moving only with doors closed; stops only on $F_e$.
+5. **No reassignment:** a passenger who cannot board calls again with a new id (contract §9).
 
-1. **Eligibility:** $x_i \in E_i$ (the elevator stops at both $s_i$ and $d_i$).
-2. **Precedence:** each passenger is picked up before being dropped off: $t_i \le P_i < D_i$.
-3. **Capacity:** at every moment, the number of passengers in $e$ is at most $C_e$.
-   (Passenger weights are not part of the contract, so the weight limit $W_e$ can only be enforced
-   using `load_kg` reported in `ElevatorState`.)
-4. **Kinematics and doors:** movement between stops follows $\text{travel}_e$, the car moves only with the doors
-   closed, and it stops only at floors in $F_e$.
-5. **Non-preemption:** an assignment cannot be changed later. If the assigned car arrives full, the
-   passenger issues a *new* request with a new id (contract §9).
+## Objective
 
-## 1.6 Objective
+$$\min \sum_i T_i = \sum_i (D_i - t_i)$$
 
-$$
-\min \; \sum_{i} T_i \;=\; \sum_i \left( D_i - t_i \right)
-$$
+Equivalent to minimizing the mean total time, since the number of requests is fixed. We also
+report waiting time, p95 and maximum total time (fairness), but do not optimize them.
 
-This is equivalent to minimizing the **average total time** $\bar T = \frac{1}{|R|}\sum_i T_i$, the
-metric we report from `output.csv`. Secondary metrics that we also report but do not optimize
-directly: average and maximum waiting time, maximum total time (fairness), and the 95th percentile.
+## Why a heuristic
 
-## 1.7 Nature and difficulty of the problem
+- **Online:** decisions are made without future requests and cannot be undone, so no online
+  algorithm can guarantee the optimum.
+- **Hard even offline:** with all requests known in advance the problem generalizes the
+  Dial-a-Ride problem, which is NP-hard.
+- **Stochastic:** boarding times are random; we plan with the mean and correct from
+  `ElevatorState` reports.
+- **Real time on an ESP32:** every decision must be fast and small.
 
-- **Online.** Decisions are made without knowledge of future requests, so no algorithm can
-  guarantee the offline optimum. Algorithms are compared empirically on the same request files
-  and seeds.
-- **NP-hard even offline.** If the full list of requests were known in advance, the problem would
-  generalize the *Dial-a-Ride Problem* (pickup-and-delivery with capacities and time windows),
-  which is NP-hard. An exact solution is not practical in real time, and certainly not on an ESP32.
-- **Stochastic.** Boarding times are random, so the algorithm works with expected values
-  ($\mu_e$) and corrects its model using `ElevatorState` reports.
-- **Real time on limited hardware.** Each decision must take a few milliseconds and fit in the
-  ESP32's memory, so the method must be a fast heuristic.
-
-**Consequence for the design:** the allocation method will be a greedy online heuristic. For every
-new request, it estimates for each eligible elevator how much the total time of *all* passengers
-would increase if the request were added to it (including the delay caused to passengers already
-assigned), and picks the elevator with the smallest increase. Details are in the allocation method
-document (task 5).
+So we use a greedy heuristic: for each new request, choose the elevator where adding it increases
+the total time of all passengers the least (see [04-allocation-method.md](04-allocation-method.md)).
