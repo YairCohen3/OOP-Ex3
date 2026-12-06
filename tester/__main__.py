@@ -1,0 +1,68 @@
+"""Transport tester.
+
+    python -m tester run --link local
+    python -m tester run --link wifi [--host 192.168.4.1] [--tcp-port 5000]
+    python -m tester run --link usb  --port COM5
+    python -m tester run --link ble  [--ble-name ELEVATOR]
+    python -m tester report          # comparison table of all links measured so far
+"""
+import argparse
+import json
+from pathlib import Path
+
+from contract.csv_io import read_requests, write_requests
+from generator.request_generator import RequestGenerator
+from simulator.links import BleLink, LoopbackLink, SerialLink, TcpLink
+from tester.report import load, markdown
+from tester.runner import run_experiment, save
+
+OUT = Path("results/transport")
+REQUESTS = OUT / "requests.csv"
+
+
+def make_link(args):
+    if args.link == "local":
+        return LoopbackLink()
+    if args.link == "wifi":
+        return TcpLink(args.host, args.tcp_port)
+    if args.link == "usb":
+        if not args.port:
+            raise SystemExit("--port is required for usb (e.g. --port COM5)")
+        return SerialLink(args.port)
+    return BleLink(args.ble_name)
+
+
+def main():
+    p = argparse.ArgumentParser(description="Compare transports to the ESP32 (task 11).")
+    sub = p.add_subparsers(dest="command", required=True)
+    r = sub.add_parser("run", help="measure one link")
+    r.add_argument("--link", choices=["local", "usb", "wifi", "ble"], required=True)
+    r.add_argument("--config", default="contract/example.config.json")
+    r.add_argument("--runs", type=int, default=3)
+    r.add_argument("--host", default="192.168.4.1")
+    r.add_argument("--tcp-port", type=int, default=5000)
+    r.add_argument("--port", help="serial port for usb, e.g. COM5")
+    r.add_argument("--ble-name", default="ELEVATOR")
+    sub.add_parser("report", help="print and save the comparison table")
+    args = p.parse_args()
+
+    if args.command == "report":
+        table = markdown(load(OUT))
+        (OUT / "report.md").write_text(table + "\n", encoding="utf-8")
+        print(table)
+        return
+
+    with open(args.config, encoding="utf-8") as f:
+        config = json.load(f)
+    if not REQUESTS.exists():   # every link is measured on the very same requests
+        OUT.mkdir(parents=True, exist_ok=True)
+        write_requests(RequestGenerator(config).generate(600, 10, "lunch"), REQUESTS)
+    summary, exchanges = run_experiment(make_link(args), config, read_requests(REQUESTS), args.runs)
+    save(summary, exchanges, OUT)
+    print(markdown([summary]))
+    for e in summary["errors"]:
+        print("ERROR", e)
+
+
+if __name__ == "__main__":
+    main()

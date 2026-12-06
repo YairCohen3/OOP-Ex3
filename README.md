@@ -33,7 +33,7 @@ and an ESP32 microcontroller that runs the same algorithm and talks to the simul
 | 8 | Simulator + GUI | [`simulator/`](simulator/), [`gui/`](gui/) | ✅ |
 | 9 | Testing strategy | [`docs/05-testing-strategy.md`](docs/05-testing-strategy.md), [`tests/`](tests/) | ✅ |
 | 10 | Simulator output format | [`contract/CONTRACT.he.md`](contract/CONTRACT.he.md) §12 | ✅ agreed by the class |
-| 11 | Allocation on ESP32 | `esp32/` | ⏳ |
+| 11 | Allocation on ESP32 | [`esp32/`](esp32/) – transport experiment ready, hardware runs pending | 🔧 |
 | 12 | Conclusions | `docs/06-results.md` | ⏳ |
 
 ## Requirements

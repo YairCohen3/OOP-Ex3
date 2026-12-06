@@ -8,9 +8,18 @@ from pathlib import Path
 
 import pytest
 
-ALGORITHM_DIR = Path(__file__).resolve().parent.parent / "algorithm"
-ALLOWED_IMPORTS = {"math"}          # plus the algorithm package itself
-FILES = sorted(p for p in ALGORITHM_DIR.glob("*.py"))
+ROOT = Path(__file__).resolve().parent.parent
+ALGORITHM_DIR = ROOT / "algorithm"
+# algorithm/ may use only math; the device files may also use MicroPython's own modules.
+DEVICE_MODULES = {"json", "time", "sys", "network", "socket", "bluetooth", "micropython", "machine",
+                  "settings", "device_links", "protocol", "esp32"}
+PC_ONLY = {"upload.py"}   # esp32/upload.py runs on the PC and is never copied to the board
+FILES = sorted(ALGORITHM_DIR.glob("*.py")) + sorted(p for p in (ROOT / "esp32").glob("*.py")
+                                                    if p.name not in PC_ONLY)
+
+
+def allowed_imports(path):
+    return {"math", "algorithm"} | (DEVICE_MODULES if path.parent.name == "esp32" else set())
 
 
 def problems(path):
@@ -24,7 +33,7 @@ def problems(path):
         else:
             names = []
         for name in names:
-            if name.split(".")[0] not in ALLOWED_IMPORTS | {"algorithm"}:
+            if name.split(".")[0] not in allowed_imports(path):
                 found.append("line %d: import %s" % (node.lineno, name))
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
             args = node.args.args + node.args.kwonlyargs
