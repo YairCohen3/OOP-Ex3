@@ -1,4 +1,4 @@
-# Smart Elevator Allocation (I2SE – Ex3)
+# Smart Elevator Allocation
 
 A destination-dispatch elevator system: a request generator, a discrete-event simulator with a
 GUI, an allocation algorithm, and an ESP32 that runs the same algorithm over Wi-Fi.
@@ -7,23 +7,6 @@ GUI, an allocation algorithm, and an ESP32 that runs the same algorithm over Wi-
 to everyone's total travel time. In 320 paired simulations it beat a nearest-car baseline in every
 condition, by 12–18 % in morning rush. On the ESP32 it makes exactly the same decisions as on the
 PC.
-
-## Tasks
-
-| # | Task | Where |
-|---|---|---|
-| 1 | Repository | this repo, CI in `.github/workflows` |
-| 2 | Optimization problem | [docs/01-problem-definition.md](docs/01-problem-definition.md) |
-| 3 | High-level design | [docs/02-high-level-design.md](docs/02-high-level-design.md) |
-| 4 | Low-level design | [docs/03-low-level-design.md](docs/03-low-level-design.md) |
-| 5 | Allocation method | [docs/04-allocation-method.md](docs/04-allocation-method.md), [`algorithm/`](algorithm/) |
-| 6 | Simulation parameters (JSON) | [`contract/`](contract/) – the class contract |
-| 7 | Requests + generator | [`generator/`](generator/) |
-| 8 | Simulator + GUI | [`simulator/`](simulator/), [`gui/`](gui/) |
-| 9 | Testing strategy | [docs/05-testing-strategy.md](docs/05-testing-strategy.md), [`tests/`](tests/) |
-| 10 | Output format | `output.csv`, contract §12 |
-| 11 | Algorithm on the ESP32 | [`esp32/`](esp32/), [why_wifi.md](why_wifi.md) |
-| 12 | Results and conclusions | [docs/06-results.md](docs/06-results.md) |
 
 ## Layout
 
