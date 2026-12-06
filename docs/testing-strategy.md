@@ -1,6 +1,6 @@
 # 5. Testing Strategy
 
-**120 automatic tests** run on every push (GitHub Actions, about 30 s).
+**123 automatic tests** run on every push (GitHub Actions, about 30 s).
 
 ## What we test
 
@@ -11,7 +11,7 @@
 | Generator | valid, sorted, same seed → same file, right rate and traffic mix | `test_generator` |
 | Whole system | 3 rows per passenger, right order, never over capacity, same seed → same run | `test_simulator` |
 | Prediction | with fixed boarding times, the algorithm predicts **every** stop exactly | `test_simulator` |
-| GUI and analysis | positions, doors, queues, metrics | `test_replay`, `test_metrics`, `test_experiments` |
+| GUI and analysis | positions, doors, queues, metrics, one line per stop | `test_replay`, `test_metrics`, `test_stops`, `test_experiments` |
 | Board code | only what MicroPython supports | `test_micropython_compat` |
 | Link | messages, errors, a real TCP connection to a fake board | `test_transport` |
 | Hardware | same simulation on the real ESP32 over USB, Wi-Fi and BLE → identical output (9/9) | `python -m tester` |

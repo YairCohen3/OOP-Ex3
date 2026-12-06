@@ -2,52 +2,117 @@
 
 ![Class diagram](images/classes.png)
 
-Messages are plain dictionaries in exactly the contract's format.
+Messages are plain dictionaries in exactly the contract's format: `config` (SimulationConfig),
+`request` (Request), `response` (Response), `state` (ElevatorState).
 
 ## The algorithm (`algorithm/`)
 
 This code also runs on the ESP32, so it uses only basic Python (a test checks this).
 
-| Class | Job | Main methods |
+### `ElevatorSpec` – fixed data of one elevator and the physics
+
+| Method | Returns | Does |
 |---|---|---|
-| `ElevatorSpec` | fixed data of one elevator + the physics formulas | `from_config`, `serves`, `travel_time`, `dwell_time`, `position` |
-| `Stop` | one planned stop: floor, who gets in, who gets out | `n_moving`, `load_change`, `copy` |
-| `ElevatorPlan` | what the algorithm expects one elevator to do | `timeline`, `cost`, `best_insertion`, `commit`, `apply_state` |
-| `Dispatcher` | the interface | `start`, `on_request`, `on_state` |
-| `PlanBasedDispatcher` | keeps one plan per elevator, asks each for its cost, picks the cheapest | `on_request`, `evaluate` |
-| `InsertionDispatcher` | cost = how much everyone's total time grows | `evaluate` |
-| `NearestDispatcher` | cost = when the new passenger is picked up (baseline) | `evaluate` |
+| `from_config(d: dict)` *(static)* | `ElevatorSpec` | builds it from a contract `Elevator`; the only place that knows the contract's key names |
+| `serves(src: int, dst: int)` | `bool` | stops at both floors |
+| `travel_time(from_floor: int, to_floor: int)` | `float` s | rest-to-rest travel time |
+| `dwell_time(n_passengers: int, boarding_total: float = None)` | `float` s | doors + boarding; uses the mean unless the real total is given |
+| `position(from_floor, to_floor, elapsed: float)` | `float` floor | where the car is during a trip (GUI) |
 
-**How `ElevatorPlan` works.** It starts from the next moment the elevator will be at rest with
-closed doors (the *anchor*) and walks through its stops, adding travel and stop times. This gives
-the time doors open at every stop. Rules:
+### `Stop` – one planned stop
 
-- An idle elevator cannot leave before now.
-- An elevator already on its way to a stop keeps it. New stops go after it, but people can join it.
-- If someone joins a stop whose doors are already closing, the doors reopen; the plan adds that time.
-- Every report from the elevator replaces the prediction with the real time and load.
+`Stop(floor: int, pickups: list = None, dropoffs: list = None, extra_s: float = 0)`
 
-**Ties.** An elevator wins only if it is cheaper by more than 1 ms (`EPSILON`); otherwise the one
-listed first wins. This keeps the PC and the ESP32 (less precise numbers) choosing the same.
+| Method | Returns | Does |
+|---|---|---|
+| `n_moving()` | `int` | people getting in or out (sets the stop time) |
+| `load_change()` | `int` | in − out |
+| `copy()` | `Stop` | independent copy for trying options |
+
+### `ElevatorPlan` – what the algorithm expects one elevator to do
+
+`ElevatorPlan(spec: ElevatorSpec, anchor_floor: int, anchor_time: float = 0, onboard: int = 0, stops: list = None)`
+
+| Method | Returns | Does |
+|---|---|---|
+| `start_time(now: float)` | `float` | when the plan starts; an idle car cannot leave before `now` |
+| `timeline(stops: list, now: float)` | `list[float]` or `None` | time the doors open at each stop; `None` if the car would be overfull |
+| `cost(stops: list, now: float)` | `float` or `None` | sum of drop-off times |
+| `best_insertion(request: dict)` | `(float, list[Stop])` or `None` | cheapest way to add the request: added total time and the new stops; does not change the plan |
+| `commit(stops: list, now: float)` | – | adopt the new stops |
+| `apply_state(state: dict)` | – | correct the plan from a real report |
+| `queue()` | `list[int]` | stop floors, as in the contract |
+
+How it works: it starts from the next moment the car is at rest with closed doors and adds travel
+and stop times stop by stop. A car already heading to a stop keeps it first; if someone joins a stop
+whose doors are closing, the plan adds the time to reopen them.
+
+### Dispatchers
+
+| Class / method | Returns | Does |
+|---|---|---|
+| `Dispatcher.start(config: dict)` | – | receive the building (interface) |
+| `Dispatcher.on_request(request: dict)` | `dict` Response | choose an elevator (interface) |
+| `Dispatcher.on_state(state: dict)` | – | receive an elevator report (interface) |
+| `PlanBasedDispatcher.evaluate(plan, request)` | `(float, list[Stop])` or `None` | cost of adding the request to one elevator; subclasses define it |
+| `InsertionDispatcher.evaluate` | | cost = added total time of everyone |
+| `NearestDispatcher.evaluate` | | cost = pickup time of the new passenger (baseline) |
+
+`PlanBasedDispatcher.on_request` asks every elevator in config order, picks the lowest cost and
+commits it. An elevator wins only if cheaper by more than 1 ms (`EPSILON`), so the PC and the ESP32
+(less precise numbers) choose the same.
 
 ## The simulator (`simulator/`)
 
-| Class | Job |
-|---|---|
-| `Simulator` | jumps from event to event in time order; asks the dispatcher; draws random boarding times |
-| `SimElevator` | the real elevator: idle → moving → doors opening → boarding → moving or idle |
-| `Passenger` | one passenger's times |
-| `EventLog` | writes `output.csv` |
-| `RemoteDispatcher` | a `Dispatcher` that sends every call to the ESP32 |
+| Class / method | Returns | Does |
+|---|---|---|
+| `Simulator(config: dict, requests: list, dispatcher: Dispatcher)` | | checks the input, creates the elevators |
+| `Simulator.run()` | `EventLog` | runs until every passenger arrives |
+| `Simulator.schedule(time: float, kind: str, target, token: int = None)` | – | add a future event |
+| `Simulator.draw_boarding(spec)` | `float` s | one random boarding time from the seed |
+| `SimElevator(spec)` . `assign(passenger, sim)` | – | add a passenger and order the stops |
+| `SimElevator.handle(kind: str, sim)` | – | react to `ARRIVE`, `DOORS_OPEN`, `DOORS_CLOSED` |
+| `SimElevator.state_report(now: float)` | `dict` ElevatorState | the report sent when doors close |
+| `Passenger(request_id, time_s, src, dst)` . `total_time()` | `float` | drop-off − call |
+| `EventLog.record(passenger, event: str, time_s: float, floor: int)` | – | one `output.csv` line |
+| `EventLog.write_csv(path)` | – | write `output.csv` |
+| `RemoteDispatcher(link)` | | a `Dispatcher` that sends every call to the ESP32 |
+| `Link.open()` / `send_line(line: str)` / `recv_line()` → `str` / `close()` | | one connection: `TcpLink`, `BleLink`, `SerialLink`, `LoopbackLink` |
 
-Events: a request arrives; an elevator arrives; doors open (people out, then in); doors close
-(report sent). At the same moment, elevator events go before requests, so decisions use the latest
-state. Random times are drawn in a fixed order (exits, then boardings, by id), so the same seed
+The simulator jumps from event to event in time order; at the same moment elevator events go before
+requests. Random times are drawn in a fixed order (exits, then boardings, by id), so the same seed
 always gives the same run. A passenger who cannot board calls again as `R42.2`.
+
+## Output (`output.csv`)
+
+The output has the same columns as the request list plus `elevator_id`, `event` and `floor`
+(class contract). Each passenger has three lines: `ASSIGN` (the allocation), `PICKUP` and `DROPOFF`.
+All lines of one elevator on one floor form **one stop**.
+`python -m analysis output.csv --stops stops.csv` writes them as **one line per stop**:
+
+```
+time_s,elevator_id,floor,picked_up,dropped_off
+9.65,E1,0,R1;R2,
+21.62,E1,2,,R2
+```
+
+## Other parts
+
+| Class / function | Returns | Does |
+|---|---|---|
+| `validate_config(config)`, `validate_request(config, request)`, `validate_response(config, request, response)` | – (raises `ContractError`) | schema + class rules |
+| `RequestGenerator(config, seed=None)` . `generate(duration_s, rate_per_min, pattern)` | `list[dict]` | random passengers: `up_peak`, `down_peak`, `lunch`, `interfloor` |
+| `Metrics(rows)` . `summary()` | `dict` | mean / p95 / max total time, waiting time |
+| `stops_from_rows(rows)` | `list[dict]` | one entry per stop |
+| `Replay(config, rows)` . `elevator_at(eid, t)` | `(position, doors_open, inside)` | GUI state at time t (also `waiting_at`, `queue_at`, `active_requests`) |
+| `DeviceServer.handle_line(line: str)` | `str` | the board's answer to one message |
+
+Traffic patterns – share of trips from the lobby / to the lobby / between floors (our assumptions):
+`up_peak` 85/5/10, `down_peak` 5/85/10, `lunch` 40/40/20, `interfloor` 10/10/80.
 
 ## Messages to the ESP32
 
-One JSON line each way. A `type` field tells the board what it is:
+One JSON line each way, with a `type` field:
 
 | PC sends | Board answers |
 |---|---|
@@ -57,17 +122,6 @@ One JSON line each way. A `type` field tells the board what it is:
 | `echo` / `info` | used by the link tester |
 
 Every answer includes how long the board took to compute it.
-
-## Other parts
-
-| Folder | Content |
-|---|---|
-| `contract/` | schema, example config, rule checks, CSV read/write |
-| `generator/` | random arrivals; traffic patterns (share of trips from the lobby / to the lobby / between floors): `up_peak` 85/5/10, `down_peak` 5/85/10, `lunch` 40/40/20, `interfloor` 10/10/80 |
-| `gui/` | `Replay` (where everything is at time t) + `ReplayViewer` (window) |
-| `analysis/` | per-passenger times and percentiles |
-| `esp32/`, `tester/` | board code; link measurements |
-| `experiments/` | algorithm comparison |
 
 ## Gaps in the class contract
 

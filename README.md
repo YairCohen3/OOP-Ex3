@@ -31,7 +31,7 @@ Python 3.10 or newer.
 pip install -r requirements.txt
 python -m generator --config contract/example.config.json --out requests.csv --pattern up_peak
 python -m simulator --config contract/example.config.json --requests requests.csv --out output.csv
-python -m analysis output.csv
+python -m analysis output.csv --stops stops.csv     # metrics + one line per elevator stop
 python -m gui --config contract/example.config.json --output output.csv
 pytest
 ```
@@ -51,7 +51,7 @@ Every command has `--help`.
 | `contract/` | the class's JSON schema, example and checks |
 | `docs/` | documents, images and diagram sources |
 | `results/` | experiment data |
-| `tests/` | 120 automatic tests |
+| `tests/` | 123 automatic tests |
 
 **GUI colours:** green = doors open, light green = stopping, blue = moving, grey = idle; the number
 is the passengers inside, and under each name its next stops. Red dots = people waiting; grey cells
