@@ -1,0 +1,23 @@
+date: 2026-12-06T20:47:21
+> mpremote connect COM3 fs mkdir :algorithm
+> mpremote connect COM3 fs cp C:\Users\yair1\OneDrive\Desktop\OOP-Ex3\algorithm\__init__.py :algorithm/__init__.py
+> mpremote connect COM3 fs cp C:\Users\yair1\OneDrive\Desktop\OOP-Ex3\algorithm\dispatcher.py :algorithm/dispatcher.py
+> mpremote connect COM3 fs cp C:\Users\yair1\OneDrive\Desktop\OOP-Ex3\algorithm\elevator_plan.py :algorithm/elevator_plan.py
+> mpremote connect COM3 fs cp C:\Users\yair1\OneDrive\Desktop\OOP-Ex3\algorithm\elevator_spec.py :algorithm/elevator_spec.py
+> mpremote connect COM3 fs cp C:\Users\yair1\OneDrive\Desktop\OOP-Ex3\algorithm\stop.py :algorithm/stop.py
+> mpremote connect COM3 fs cp C:\Users\yair1\OneDrive\Desktop\OOP-Ex3\esp32\protocol.py :protocol.py
+> mpremote connect COM3 fs cp C:\Users\yair1\OneDrive\Desktop\OOP-Ex3\esp32\device_links.py :device_links.py
+> mpremote connect COM3 fs cp C:\Users\yair1\OneDrive\Desktop\OOP-Ex3\esp32\main.py :main.py
+> mpremote connect COM3 fs cp C:\Users\yair1\AppData\Local\Temp\tmp5sjdssp0\settings.py :settings.py
+> mpremote connect COM3 exec import json, protocol
+s = protocol.DeviceServer()
+cfg = json.loads('{  "seed": 42,  "building": {    "name": "Ariel Tower",    "address": "1 Science Park, Ariel",    "floors": {      "min": -2,      "max": 20    },    "metadata": {      "building_type": "office",      "lobby_floor": 0,      "occupants": 900,      "timezone": "Asia/Jerusalem"    },    "elevators": [      {        "id": "E1",        "floors": {          "min": -2,          "max": 20        },        "initial_floor": 0,        "max_weight_kg": 1000,        "max_persons": 13,        "door_open_s": 2.0,        "door_close_s": 2.5,        "max_speed_floors_per_s": 0.8,        "acceleration_floors_per_s2": 0.3,        "boarding_time_s": {          "mean": 1.2,          "std": 0.3,          "min": 0.3        }      },      {        "id": "E2",        "floors": [          0,          10,          11,          12,          13,          14,          15,          16,          17,          18,          19,          20        ],        "initial_floor": 10,        "max_weight_kg": 1600,        "max_persons": 20,        "door_open_s": 1.8,        "door_close_s": 2.2,        "max_speed_floors_per_s": 1.2,        "acceleration_floors_per_s2": 0.4,        "boarding_time_s": {          "mean": 1.0,          "std": 0.2,          "min": 0.3        }      }    ]  }}')
+print(s.handle_line(json.dumps({'type': 'start', 'config': cfg})))
+print(s.handle_line('{"type":"request","request_id":"R1","time_s":0,"src":0,"dst":15}'))
+
+{"compute_us": 6014, "type": "ok"}
+{"compute_us": 2535, "type": "response", "request_id": "R1", "elevator_id": "E1"}
+
+SELF-TEST PASSED: the algorithm runs on the device
+> mpremote connect COM3 reset
+Uploaded. The board restarted with TRANSPORT = ble.
