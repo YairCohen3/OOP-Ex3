@@ -6,5 +6,6 @@ venv/
 .idea/
 .vscode/
 *.egg-info/
-results/*.csv
-!results/.gitkeep
+/requests.csv
+/output.csv
+/stops.csv
