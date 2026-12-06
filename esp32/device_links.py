@@ -2,6 +2,7 @@
 
 Framing is the same everywhere: one JSON message per line, terminated by "\\n".
 """
+import socket
 import sys
 import time
 
@@ -21,7 +22,6 @@ class WifiLink:
 
     def __init__(self, ssid, password, port):
         import network
-        import socket
         self.ap = network.WLAN(network.AP_IF)
         self.ap.active(True)
         self.ap.config(essid=ssid, password=password, authmode=3)  # 3 = WPA2-PSK
@@ -31,21 +31,35 @@ class WifiLink:
         self.server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         self.server.bind(("0.0.0.0", port))
         self.server.listen(1)
-        self.client = None
+        self.client, self.buf = None, b""
         print("wifi ready: %s on %s:%d" % (ssid, self.ap.ifconfig()[0], port))
 
     def readline(self):
-        while True:
+        """Read in chunks and split on newlines. Version 1 used socket.readline(), which in
+        MicroPython reads the stream byte by byte; it measured ~0.25 ms per byte and ~70 ms per
+        small message (results/transport/wifi_v1)."""
+        while b"\n" not in self.buf:
             if self.client is None:
                 self.client, _ = self.server.accept()
-            line = self.client.readline()
-            if line:
-                return line.decode()
-            self.client.close()                       # client disconnected: wait for the next
-            self.client = None
+                try:
+                    self.client.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)  # no Nagle delay
+                except (AttributeError, OSError):
+                    pass
+                self.buf = b""
+            data = self.client.recv(1024)
+            if not data:                              # client disconnected: wait for the next
+                self.client.close()
+                self.client, self.buf = None, b""
+                continue
+            self.buf += data
+        line, self.buf = self.buf.split(b"\n", 1)
+        return line.decode()
 
     def write(self, line):
-        self.client.write((line + "\n").encode())
+        data = (line + "\n").encode()
+        sent = 0
+        while sent < len(data):                       # a send may accept only part of the data
+            sent += self.client.send(data[sent:])
 
 
 _IRQ_CENTRAL_CONNECT = 1

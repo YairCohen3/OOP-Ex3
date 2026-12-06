@@ -44,6 +44,7 @@ def main():
     r.add_argument("--port", help="serial port for usb, e.g. COM5")
     r.add_argument("--ble-name", default="ELEVATOR")
     r.add_argument("--note", default="", help="free text saved with the results, e.g. distance")
+    r.add_argument("--tag", default="", help="suffix for the result name, e.g. v2 -> wifi_v2")
     sub.add_parser("report", help="print and save the comparison table")
     args = p.parse_args()
 
@@ -60,6 +61,8 @@ def main():
         write_requests(RequestGenerator(config).generate(600, 10, "lunch"), REQUESTS)
     summary, exchanges = run_experiment(make_link(args), config, read_requests(REQUESTS), args.runs,
                                         args.note)
+    if args.tag:
+        summary["link"] += "_" + args.tag
     save(summary, exchanges, OUT)
     print(markdown([summary]))
     for e in summary["errors"]:

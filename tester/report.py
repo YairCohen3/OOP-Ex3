@@ -6,8 +6,10 @@ ORDER = ["local", "usb", "wifi", "ble"]
 
 
 def load(out_dir):
+    """All <link>.json summaries; tagged variants (wifi_v1, wifi_v2) are listed after their link."""
     found = {p.stem: json.loads(p.read_text(encoding="utf-8")) for p in Path(out_dir).glob("*.json")}
-    return [found[k] for k in ORDER if k in found] + [v for k, v in found.items() if k not in ORDER]
+    rank = {k: i for i, k in enumerate(ORDER)}
+    return [found[k] for k in sorted(found, key=lambda k: (rank.get(k.split("_")[0], 99), k))]
 
 
 def markdown(summaries):
