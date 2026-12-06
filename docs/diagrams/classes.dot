@@ -1,0 +1,32 @@
+// Main classes (UML). Render: dot -Tpng -Gdpi=150 classes.dot -o ../images/classes.png
+digraph classes {
+  rankdir=BT; bgcolor="white"; pad=0.3; nodesep=0.35; ranksep=0.55;
+  node [shape=record, fontname="Helvetica", fontsize=10, color="#9aa3af", style=filled, fillcolor="#f8fafc"];
+  edge [fontname="Helvetica", fontsize=9, color="#6b7280"];
+
+  Dispatcher [label="{«interface»\nDispatcher|start(config)\lon_request(request)\lon_state(state)\l}", fillcolor="#e3efff", color="#257de0"];
+  PlanBased [label="{PlanBasedDispatcher|plans\l|on_request(request)\levaluate(plan, request)\l}"];
+  Insertion [label="{InsertionDispatcher|evaluate(): added total time\l}"];
+  Nearest [label="{NearestDispatcher|evaluate(): pickup time\l}"];
+  Remote [label="{RemoteDispatcher|link\l}"];
+  Plan [label="{ElevatorPlan|anchor_floor, anchor_time, onboard\lstops\l|timeline(stops, now)\lcost(stops, now)\lbest_insertion(request)\lcommit(stops, now)\lapply_state(state)\l}"];
+  Stop [label="{Stop|floor, pickups, dropoffs, extra_s\l}"];
+  Spec [label="{ElevatorSpec|from_config(d)\lserves(src, dst)\ltravel_time(a, b)\ldwell_time(n)\lposition(a, b, t)\l}"];
+  Simulator [label="{Simulator|run()\lschedule(time, kind, target)\ldraw_boarding(spec)\l}"];
+  SimElevator [label="{SimElevator|plan, inside, state\l|assign(passenger)\lhandle(event)\lstate_report(now)\l}"];
+  Passenger [label="{Passenger|request_id, src, dst\lpickup_time, dropoff_time\l}"];
+  EventLog [label="{EventLog|record()\lwrite_csv(path)\l}"];
+
+  PlanBased -> Dispatcher [arrowhead=empty, style=dashed];
+  Remote -> Dispatcher [arrowhead=empty, style=dashed];
+  Insertion -> PlanBased [arrowhead=empty];
+  Nearest -> PlanBased [arrowhead=empty];
+  PlanBased -> Plan [dir=back, arrowtail=odiamond, label="1 per elevator"];
+  Plan -> Stop [dir=back, arrowtail=odiamond];
+  Plan -> Spec [arrowhead=vee];
+  Simulator -> Dispatcher [arrowhead=vee, label="uses"];
+  Simulator -> SimElevator [dir=back, arrowtail=odiamond];
+  Simulator -> EventLog [arrowhead=vee];
+  SimElevator -> Plan [dir=back, arrowtail=diamond, label="routes its stops"];
+  SimElevator -> Passenger [dir=back, arrowtail=odiamond];
+}

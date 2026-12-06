@@ -1,67 +1,67 @@
 # 4. Allocation Method
 
-**Greedy marginal-cost insertion:** put each new request into the elevator where it increases the
-total time of *all* passengers the least. Existing plans are not reordered; assignments are final.
+**Rule:** give each new passenger to the elevator where they add the least to the total time of
+**all** passengers – their own trip plus the delay they cause to everyone already planned.
 
-## Algorithm
+## Steps
 
-On request $r = (t, s, d)$:
+For a new request:
 
-```
-best ← none
-for each elevator e, in config order:
-    if e does not stop at both s and d: skip
-    base ← cost(plan_e)
-    for each pickup slot i, each drop-off slot j ≥ i:
-        P ← plan_e + pickup at s (slot i) + drop-off at d (slot j),
-            merged into existing stops on the same floor when possible
-        if P exceeds capacity: skip
-        Δ ← cost(P) − base − t
-        if Δ < best − EPSILON: best ← (e, P, Δ)
-commit P to e; answer e
-```
+1. Take every elevator that stops at both floors.
+2. Try every place in its stop list for the pickup, and every later place for the drop-off. If a
+   stop on the same floor already exists, also try joining it.
+3. Skip options that would overfill the elevator.
+4. Compute the added total time (formula below) of the best option of each elevator.
+5. Choose the elevator with the smallest added time; on a tie, the one listed first.
+6. The answer is final.
 
-- $\Delta$ = the new passenger's total time **+ the delay it causes to everyone already planned**.
-- Forecasts use the mean boarding time and start from the plan's anchor (see LLD).
-- With $n$ stops there are $(n+1)(n+2)/2$ slot pairs, each checked in $O(n)$.
-- The elevator orders its own stops with the same routine, so the forecast is the real route.
+The elevators order their stops with the same routine, so the prediction is the real route.
 
-**Baseline, `NearestDispatcher`:** the elevator that picks the new passenger up first. Same
-routing and physics; it ignores the delay to others.
+**Baseline (`NearestDispatcher`):** the elevator that picks the new passenger up first. Same
+physics and routing; it ignores the delay to others.
 
-## Worked example
+## Formulas
 
-`contract/example.config.json`, E1 at floor 0, E2 at floor 10, boarding time = mean.
+Added total time of an option $P$ for a request made at time $t$:
 
-**R1: t = 0, 0 → 15.** Both cars are empty, so Δ = R1's total time.
+$$\Delta = \text{cost}(P) - \text{cost}(\text{current plan}) - t, \qquad \text{cost} = \sum \text{drop-off times}$$
 
-| | Travel to 0 | Doors open at 0 | Doors open at 15 | Δ |
-|---|---|---|---|---|
-| E1 | 0 | 2.00 | 29.12 | **29.12** |
-| E2 | 11.33 | 13.13 | 33.63 | 33.63 |
+Since call times never change, the drop-off times alone decide the total.
+
+Options per elevator with $n$ planned stops: $\dfrac{(n+1)(n+2)}{2}$, each checked in $O(n)$.
+
+## Example
+
+Example building, E1 at floor 0, E2 at floor 10, average boarding time.
+
+**R1 at t = 0, floor 0 → 15.** Both elevators are empty.
+
+| | Reaches floor 0 | Arrives at 15 | Δ |
+|---|---|---|---|
+| E1 | 2.00 | 29.12 | **29.12** |
+| E2 | 13.13 | 33.63 | 33.63 |
 
 → E1.
 
-**R2: t = 0.5, 0 → 15.** In E1 it joins both existing stops: one more boarding (1.2 s) delays R1 by
-1.2 s, and R2 arrives at 30.32, so Δ = 1.2 + 29.82 = **31.02**. E2 gives 33.13. → E1, both share
-the car. Nearest picks E1 too here (pickup at 2.00).
+**R2 at t = 0.5, also 0 → 15.** In E1, R2 joins both stops. One more person boarding (1.2 s)
+delays R1 by 1.2 s; R2 arrives at 30.32. Δ = 1.2 + 29.82 = **31.02**, versus 33.13 in E2.
+→ E1: both share the elevator.
 
-**Where they differ.** E1 is leaving floor 10 with X (to 11) and A (to 20); E2 is idle at 20.
-R5: t = 0, 11 → 12.
+**Where the two rules disagree.** E1 is leaving floor 10 with X (to 11) and A (to 20). E2 is idle
+at 20. R5 goes 11 → 12.
 
-| | E1 (stops at 11 anyway) | E2 | Choice |
-|---|---|---|---|
-| Pickup time (Nearest) | **5.65** | 12.30 | E1 |
-| Δ (Insertion) | 25.50 (extra stop at 12 delays A) | **20.46** | E2 |
+| | E1 (stops at 11 anyway) | E2 |
+|---|---|---|
+| Pickup time – Nearest picks | **5.65** | 12.30 |
+| Δ – Insertion picks | 25.50 (the extra stop at 12 delays A) | **20.46** |
 
-All these numbers are asserted in the tests.
+These numbers are checked by the tests.
 
-## Edge cases
+## Special cases
 
-| Case | Handling |
+| Case | What happens |
 |---|---|
-| No room at the current position | appending at the end of the queue is always feasible |
-| Car already heading to a stop | that stop is locked; insertions go after it |
-| Joining a stop whose doors are closing | doors reopen; the plan adds the reopening time (`extra_s`) |
-| Passenger cannot board | new request `R42.2` (never happened in 320 experiment runs) |
-| Two elevators within `EPSILON` | the earlier one in config |
+| Elevator full along the way | the pickup is planned after people get out; the end of the list always has room |
+| Elevator already heading to a stop | that stop stays first |
+| Doors closing when someone joins | they reopen |
+| Someone cannot board | they call again (never happened in our 320 test runs) |

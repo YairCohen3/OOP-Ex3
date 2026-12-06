@@ -31,7 +31,7 @@ def events(log, rid):
     return {r["event"]: r for r in log.rows if r["request_id"] == rid}
 
 
-# --- worked example, docs/04-allocation-method.md, worked example ---------------------------------------
+# --- worked example, docs/allocation-method.md, worked example ---------------------------------------
 
 def test_single_passenger(exact):
     log = Simulator(exact, [req("R1", 0.0, 0, 15)], InsertionDispatcher()).run()

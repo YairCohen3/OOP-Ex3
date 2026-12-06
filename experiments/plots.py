@@ -1,4 +1,4 @@
-"""Charts for docs/06-results.md (needs matplotlib)."""
+"""Charts for docs/results.md (needs matplotlib)."""
 from pathlib import Path
 
 from experiments.analysis import compare, paired

@@ -47,7 +47,7 @@ def main():
     r.add_argument("--note", default="", help="free text saved with the results, e.g. distance")
     r.add_argument("--tag", default="", help="suffix for the result name, e.g. v2 -> wifi_v2")
     sub.add_parser("report", help="print and save the comparison table")
-    sub.add_parser("plot", help="charts for why_wifi.md (needs matplotlib)")
+    sub.add_parser("plot", help="charts for docs/why_wifi.md (needs matplotlib)")
     args = p.parse_args()
 
     if args.command == "plot":

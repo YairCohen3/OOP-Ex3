@@ -1,0 +1,26 @@
+// Components and data flow. Render: dot -Tpng -Gdpi=150 architecture.dot -o ../images/architecture.png
+digraph architecture {
+  rankdir=LR; bgcolor="white"; pad=0.3; nodesep=0.5; ranksep=0.6;
+  node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=12, color="#c9ced6", fillcolor="#f4f6f9", penwidth=1.2];
+  edge [fontname="Helvetica", fontsize=10, color="#6b7280", fontcolor="#374151"];
+
+  config   [label="config.json", shape=note, fillcolor="#ffffff"];
+  requests [label="requests.csv", shape=note, fillcolor="#ffffff"];
+  output   [label="output.csv", shape=note, fillcolor="#ffffff"];
+
+  generator [label="Generator"];
+  simulator [label="Simulator", fillcolor="#e3efff", color="#257de0"];
+  dispatcher [label="Dispatcher\n(algorithm on PC or ESP32)", fillcolor="#e3efff", color="#257de0"];
+  gui [label="GUI"];
+  analysis [label="Analysis"];
+
+  config -> generator;
+  generator -> requests;
+  config -> simulator;
+  requests -> simulator;
+  simulator -> dispatcher [dir=both, label="  Request, ElevatorState ↓\n  Response ↑", fontsize=10];
+  simulator -> output;
+  output -> gui;
+  output -> analysis;
+  {rank=same; simulator; dispatcher}
+}

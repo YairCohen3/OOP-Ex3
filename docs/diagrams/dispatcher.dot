@@ -1,0 +1,19 @@
+// The Dispatcher interface and its implementations. Render: dot -Tpng -Gdpi=150 dispatcher.dot -o ../images/dispatcher.png
+digraph dispatcher {
+  rankdir=TB; bgcolor="white"; pad=0.3; nodesep=0.4; ranksep=0.5;
+  node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=12, color="#c9ced6", fillcolor="#f4f6f9", penwidth=1.2];
+  edge [fontname="Helvetica", fontsize=10, color="#6b7280", arrowhead=empty];
+
+  simulator [label="Simulator"];
+  iface [label="Dispatcher (interface)\nstart · on_request · on_state", fillcolor="#e3efff", color="#257de0"];
+  ins [label="InsertionDispatcher"];
+  near [label="NearestDispatcher"];
+  remote [label="RemoteDispatcher"];
+  esp [label="ESP32\nsame algorithm", fillcolor="#fff6e5", color="#f2a600"];
+
+  simulator -> iface [arrowhead=normal, label="  uses"];
+  iface -> ins [dir=back, arrowtail=empty];
+  iface -> near [dir=back, arrowtail=empty];
+  iface -> remote [dir=back, arrowtail=empty];
+  remote -> esp [arrowhead=normal, style=dashed, label="  Wi-Fi / BLE / USB"];
+}

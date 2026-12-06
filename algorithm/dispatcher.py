@@ -60,7 +60,7 @@ class PlanBasedDispatcher(Dispatcher):
 
 
 class InsertionDispatcher(PlanBasedDispatcher):
-    """Greedy marginal-cost insertion (docs/04-allocation-method.md)."""
+    """Greedy marginal-cost insertion (docs/allocation-method.md)."""
 
     def evaluate(self, plan, request):
         return plan.best_insertion(request)

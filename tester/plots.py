@@ -1,4 +1,4 @@
-"""Charts for why_wifi.md from the tester's results (needs matplotlib: pip install matplotlib)."""
+"""Charts for docs/why_wifi.md from the tester's results (needs matplotlib: pip install matplotlib)."""
 import csv
 from pathlib import Path
 

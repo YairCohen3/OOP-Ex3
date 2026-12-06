@@ -1,6 +1,6 @@
 """Message handling on the device. Runs on MicroPython (ESP32) and on CPython (PC tests).
 
-One message per line, JSON, wrapped in an envelope with a "type" field (see docs/03-low-level-design.md):
+One message per line, JSON, wrapped in an envelope with a "type" field (see docs/LLD.md):
   start   {"type":"start","config":{...}}  -> {"type":"ok"}
   request {"type":"request", ...Request}   -> {"type":"response", ...Response}
   state   {"type":"state", ...ElevatorState} -> {"type":"ok"}
