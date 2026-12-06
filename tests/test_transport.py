@@ -91,3 +91,12 @@ def test_experiment_over_tcp(config, fake_device):
     assert set(summary["echo_rtt_ms"]) == {"16", "64", "256", "1024"}
     assert summary["rtt_ms"]["mean"] >= summary["compute_ms"]["mean"]
     assert "| wifi | 2/2 |" in markdown([summary])
+
+
+def test_info_and_conditions_are_recorded(config, fake_device):
+    reqs = RequestGenerator(config).generate(120, 10, "up_peak")
+    summary, _ = run_experiment(TcpLink("127.0.0.1", fake_device), config, reqs, runs=1, note="1 m")
+    assert summary["device"]["implementation"] == "cpython"     # the fake device runs on CPython
+    assert summary["device"]["single_precision_float"] is False
+    assert summary["environment"]["note"] == "1 m" and summary["environment"]["git_commit"]
+    assert "Conditions:" in markdown([summary])

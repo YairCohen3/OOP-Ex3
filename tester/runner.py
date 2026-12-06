@@ -1,6 +1,10 @@
 """Transport experiment: the same simulation over each link, measured and checked for correctness."""
 import json
+import platform
+import subprocess
+import sys
 import time
+from datetime import datetime
 
 from algorithm.dispatcher import InsertionDispatcher
 from simulator.remote_dispatcher import RemoteDispatcher
@@ -20,13 +24,27 @@ def stats(values):
             "p95": percentile(values, 95), "max": max(values)}
 
 
-def run_experiment(link, config, requests, runs=3):
+def environment(note=""):
+    """Conditions of the experiment on the PC side, so it can be reproduced."""
+    try:
+        commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True,
+                                text=True, check=True).stdout.strip()
+    except Exception:
+        commit = "unknown"
+    return {"date": datetime.now().isoformat(timespec="seconds"), "pc": platform.platform(),
+            "python": sys.version.split()[0], "git_commit": commit, "note": note}
+
+
+def run_experiment(link, config, requests, runs=3, note=""):
     """Returns a summary dict and the list of all exchanges (one dict per message)."""
     reference = Simulator(config, requests, InsertionDispatcher()).run().rows   # local, no transport
 
     t0 = time.perf_counter()
     link.open()
     connect_s = time.perf_counter() - t0
+    device = RemoteDispatcher(link).call("info", {})
+    device.pop("type")
+    device.pop("compute_us")
 
     exchanges, identical, errors = [], 0, []
     for run in range(1, runs + 1):
@@ -56,6 +74,8 @@ def run_experiment(link, config, requests, runs=3):
     compute = [x["compute_ms"] for x in sim]
     summary = {
         "link": link.name,
+        "environment": environment(note),
+        "device": device,
         "connect_s": connect_s,
         "runs": runs,
         "identical_runs": identical,

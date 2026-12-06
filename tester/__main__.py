@@ -43,6 +43,7 @@ def main():
     r.add_argument("--tcp-port", type=int, default=5000)
     r.add_argument("--port", help="serial port for usb, e.g. COM5")
     r.add_argument("--ble-name", default="ELEVATOR")
+    r.add_argument("--note", default="", help="free text saved with the results, e.g. distance")
     sub.add_parser("report", help="print and save the comparison table")
     args = p.parse_args()
 
@@ -57,7 +58,8 @@ def main():
     if not REQUESTS.exists():   # every link is measured on the very same requests
         OUT.mkdir(parents=True, exist_ok=True)
         write_requests(RequestGenerator(config).generate(600, 10, "lunch"), REQUESTS)
-    summary, exchanges = run_experiment(make_link(args), config, read_requests(REQUESTS), args.runs)
+    summary, exchanges = run_experiment(make_link(args), config, read_requests(REQUESTS), args.runs,
+                                        args.note)
     save(summary, exchanges, OUT)
     print(markdown([summary]))
     for e in summary["errors"]:

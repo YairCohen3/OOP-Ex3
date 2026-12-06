@@ -54,6 +54,18 @@ python -m tester report        # writes results/transport/report.md
 
 Commit and push the `results/transport/` folder.
 
+## What is recorded (all in `results/transport/`)
+
+| File | Content |
+|---|---|
+| `requests.csv` | The requests every link is tested on (generated once, reused) |
+| `upload_<transport>.log` | Upload commands and the on-board self-test output |
+| `<link>.json` | Summary: correctness, times, errors, **device** (MicroPython version, chip, float precision) and **environment** (date, PC, Python, git commit, `--note`) |
+| `<link>_messages.csv` | Every message: type, bytes, round-trip time, device compute time |
+| `report.md` | Comparison table of all links + conditions |
+
+Add context to a run with `--note`, e.g. `python -m tester run --link ble --note "laptop 1 m from board"`.
+
 ## What the tester measures
 
 The same generated `requests.csv` (10 min, `lunch`) is simulated 3 times through the link:

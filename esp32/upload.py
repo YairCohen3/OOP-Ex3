@@ -6,6 +6,7 @@ import argparse
 import subprocess
 import sys
 import tempfile
+from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -19,9 +20,17 @@ SELF_TEST = (
 )
 
 
+LOG = []
+
+
+def say(text):
+    print(text)
+    LOG.append(text)
+
+
 def mpremote(port, *args, check=True):
     cmd = [sys.executable, "-m", "mpremote", "connect", port, *args]
-    print(">", " ".join(cmd[2:]))
+    say("> " + " ".join(cmd[2:]))
     return subprocess.run(cmd, check=check, capture_output=True, text=True)
 
 
@@ -46,11 +55,16 @@ def main():
 
     config = (ROOT / "contract" / "example.config.json").read_text(encoding="utf-8")
     test = mpremote(args.port, "exec", SELF_TEST % repr(config.replace("\n", "")), check=False)
-    print(test.stdout or test.stderr)
+    say(test.stdout or test.stderr)
     ok = '"elevator_id": "E1"' in test.stdout or '"elevator_id":"E1"' in test.stdout
-    print("SELF-TEST", "PASSED: the algorithm runs on the device" if ok else "FAILED (see output above)")
+    say("SELF-TEST " + ("PASSED: the algorithm runs on the device" if ok else "FAILED (see output above)"))
     mpremote(args.port, "reset")
-    print("Uploaded. The board restarted with TRANSPORT = %s." % args.transport)
+    say("Uploaded. The board restarted with TRANSPORT = %s." % args.transport)
+    log_dir = ROOT / "results" / "transport"
+    log_dir.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now().isoformat(timespec="seconds")
+    (log_dir / ("upload_%s.log" % args.transport)).write_text(
+        "date: %s\n%s\n" % (stamp, "\n".join(LOG)), encoding="utf-8")
 
 
 if __name__ == "__main__":

@@ -21,6 +21,15 @@ def markdown(summaries):
         lines.append("| %s | %d/%d | %.2f | %.2f | %.2f | %.2f | %.2f | %.3f | %.2f | %.0f | %d |" % (
             s["link"], s["identical_runs"], s["runs"], s["connect_s"], r["mean"], r["p50"], r["p95"],
             r["max"], s["compute_ms"]["mean"], s["transport_ms_mean"], s["messages_per_s"], len(s["errors"])))
+    lines += ["", "Conditions:", "",
+              "| Link | Date | Device | Single-precision float | PC | Commit | Note |",
+              "|---|---|---|---|---|---|---|"]
+    for s in summaries:
+        env, dev = s.get("environment", {}), s.get("device", {})
+        lines.append("| %s | %s | %s %s (%s) | %s | %s | %s | %s |" % (
+            s["link"], env.get("date", ""), dev.get("implementation", ""), dev.get("version", ""),
+            dev.get("machine", ""), dev.get("single_precision_float", ""), env.get("pc", ""),
+            env.get("git_commit", ""), env.get("note", "")))
     sizes = sorted({int(k) for s in summaries for k in s["echo_rtt_ms"]})
     lines += ["", "Echo round trip by payload size (mean ms):", "",
               "| Link | " + " | ".join("%d B" % n for n in sizes) + " |",
