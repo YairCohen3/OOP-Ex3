@@ -64,4 +64,4 @@ These numbers are checked by the tests.
 | Elevator full along the way | the pickup is planned after people get out; the end of the list always has room |
 | Elevator already heading to a stop | that stop stays first |
 | Doors closing when someone joins | they reopen |
-| Someone cannot board | they call again (never happened in our 320 test runs) |
+| Someone cannot board | they call again (never happened in our test runs) |
