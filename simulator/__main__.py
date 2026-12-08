@@ -3,12 +3,11 @@ import argparse
 import json
 from pathlib import Path
 
-from algorithm.dispatcher import InsertionDispatcher, NearestDispatcher
+from experiments.runner import ALGORITHMS
 from analysis.stops import stops_from_rows, write_stops
 from contract.csv_io import read_requests
 from simulator.simulator import Simulator
 
-ALGORITHMS = {"insertion": InsertionDispatcher, "nearest": NearestDispatcher}
 
 
 def main():

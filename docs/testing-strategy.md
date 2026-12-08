@@ -1,13 +1,14 @@
 # 5. Testing Strategy
 
-**127 automatic tests** run on every push (GitHub Actions, about 30 s).
+**138 automatic tests** run on every push (GitHub Actions, about 10 s).
 
 ## What we test
 
 | Level | What it checks | Files |
 |---|---|---|
 | Contract | every class rule; our files match the agreed format exactly | `test_contract`, `test_event_log` |
-| Units | physics, stops, plans, the two algorithms, ties | `test_elevator_spec`, `test_stop`, `test_elevator_plan`, `test_dispatcher` |
+| Units | physics, stops, plans, the algorithms and baselines, ties | `test_elevator_spec`, `test_stop`, `test_elevator_plan`, `test_dispatcher` |
+| Fast search | the fast insertion search gives exactly the same answer as the plain one, at every request of whole simulations (also with small cars) | `test_fast_insertion` |
 | Generator | valid, sorted, same seed → same file, right rate and traffic mix | `test_generator` |
 | Whole system | 3 rows per passenger, right order, never over capacity, same seed → same run, duplicate ids rejected, same random draw per passenger for every algorithm | `test_simulator` |
 | Prediction | with fixed boarding times, the algorithm predicts **every** stop exactly; with random ones the error is 0.27 s on average (0.73 s p95) and corrected at every stop | `test_simulator` |

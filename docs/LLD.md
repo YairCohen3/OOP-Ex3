@@ -38,7 +38,7 @@ This code also runs on the ESP32, so it uses only basic Python (a test checks th
 | `start_time(now: float)` | `float` | when the plan starts; an idle car cannot leave before `now` |
 | `timeline(stops: list, now: float)` | `list[float]` or `None` | time the doors open at each stop; `None` if the car would be overfull |
 | `cost(stops: list, now: float)` | `float` or `None` | sum of (drop-off time − now) – small numbers, so float32 on the ESP32 stays accurate |
-| `best_insertion(request: dict)` | `(float, list[Stop])` or `None` | cheapest way to add the request: added total time and the new stops; does not change the plan |
+| `best_insertion(request: dict)` | `(float, list[Stop])` or `None` | cheapest way to add the request: added total time and the new stops; does not change the plan. Computes the schedule once and each option from its "shift" (see allocation method), O(n²) |
 | `commit(stops: list, now: float)` | – | adopt the new stops |
 | `apply_state(state: dict)` | – | correct the plan from a real report |
 | `queue()` | `list[int]` | stop floors, as in the contract |

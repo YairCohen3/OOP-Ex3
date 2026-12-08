@@ -30,7 +30,17 @@ Call times never change, so the drop-off times alone decide the total. Measuring
 numbers small, which matters for the ESP32's less precise floats. Options closer than 1 ms are a
 tie: the first one found (route) or the elevator listed first (choice) wins.
 
-Options per elevator with $n$ planned stops: $\dfrac{(n+1)(n+2)}{2}$, each checked in $O(n)$.
+Options per elevator with $n$ planned stops: $\dfrac{(n+1)(n+2)}{2}$.
+
+**Fast evaluation.** A new stop delays every later stop by the same amount, its *shift*. So the plan's
+schedule is computed once, and each option costs a few operations:
+
+$$\Delta = \text{shift}_{\text{pickup}} \cdot N_{\ge p} + \text{shift}_{\text{drop-off}} \cdot N_{> d} + (D_{\text{new}} - t)$$
+
+where $N_{\ge p}$ is the number of passengers who get off after the pickup point, and $N_{> d}$ after
+the drop-off point. That makes the search $O(n^2)$ per elevator instead of $O(n^3)$: 9–37× faster
+in our tests (more with longer queues), with exactly the same decisions (tested against the plain
+search).
 
 ## Example
 

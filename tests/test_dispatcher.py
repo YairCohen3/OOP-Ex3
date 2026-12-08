@@ -124,3 +124,33 @@ def test_difference_above_epsilon_wins(config):
 def test_config_order_decides_not_the_id(config):
     config["building"]["elevators"].reverse()  # E2 is now listed first
     assert choose(config, {"E1": 30.0, "E2": 30.0}) == "E2"
+
+
+def test_round_robin_takes_turns(config):
+    from algorithm.dispatcher import RoundRobinDispatcher
+    d = RoundRobinDispatcher()
+    d.start(config)
+    cars = [d.on_request(req("R%d" % i, i, 0, 15))["elevator_id"] for i in range(1, 5)]
+    assert cars == ["E1", "E2", "E1", "E2"]
+    assert d.on_request(req("R5", 5, 0, 5))["elevator_id"] == "E1"   # only E1 stops at 5
+
+
+def test_closest_car_counts_floors_only(config):
+    """The closest car wins even when it is busy: E1 stands at 0 with three riders to 20, E2 is
+    idle at 10. A call at floor 0 goes to E1 (0 floors away); a call at 12 goes to E2."""
+    from algorithm.dispatcher import ClosestCarDispatcher
+    for src, dst, car in [(0, 15, "E1"), (12, 0, "E2")]:
+        d = ClosestCarDispatcher()
+        d.start(config)
+        d.plans["E1"].stops = [Stop(0, pickups=["A", "B", "C"]), Stop(20, dropoffs=["A", "B", "C"])]
+        assert d.on_request(req("R1", 0.0, src, dst))["elevator_id"] == car
+
+
+@pytest.mark.parametrize("name", ["round_robin", "closest"])
+def test_classic_baselines_give_valid_runs(config, name):
+    from experiments.runner import ALGORITHMS
+    from simulator.simulator import Simulator
+    from generator.request_generator import RequestGenerator
+    reqs = RequestGenerator(config).generate(600, 10, "lunch")
+    rows = Simulator(config, reqs, ALGORITHMS[name]()).run().rows
+    assert len(rows) == 3 * len(reqs)

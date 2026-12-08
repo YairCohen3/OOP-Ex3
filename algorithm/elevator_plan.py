@@ -65,23 +65,22 @@ class ElevatorPlan:
 
         Returns (delta, new_stops), where delta is the increase in the total time of all passengers,
         or None if the elevator does not serve both floors. Never modifies the plan.
+
+        Fast version (O(n^2) per elevator, no copies): inserting a stop delays every later stop by
+        the same amount (its "shift"), so the base schedule is computed once and each option costs
+        a few operations: shift x number of passengers who get off after it.
         """
         rid, now = request["request_id"], request["time_s"]
         src, dst = request["src"], request["dst"]
         if not self.spec.serves(src, dst):
             return None
-
-        base = self.cost(self.stops, now)
         best = None
-        for after_pickup, p in self._pickup_options(rid, src, now):
-            for candidate in self._dropoff_options(after_pickup, p, rid, dst):
-                c = self.cost(candidate, now)
-                if c is None:
-                    continue
-                delta = c - base          # = the new passenger's (D - t) + delay to the others
-                if best is None or delta < best[0] - EPSILON:
-                    best = (delta, candidate)
-        return best
+        for option in self._options(self._schedule(now), src, dst, now):
+            if best is None or option[0] < best[0] - EPSILON:   # ties within 1 ms: keep the first
+                best = option
+        if best is None:
+            return None
+        return best[0], self._build(best[1], rid, src, dst)
 
     def commit(self, stops, now):
         """Adopt `stops` as the plan (the dispatcher chose this elevator)."""
@@ -119,43 +118,114 @@ class ElevatorPlan:
         """Planned stop floors, in contract format."""
         return [s.floor for s in self.stops]
 
-    # --- candidate generation -------------------------------------------------------------
+    # --- fast insertion search ----------------------------------------------------------
 
-    def _copy_stops(self, stops):
-        return [s.copy() for s in stops]
+    def _schedule(self, now):
+        """The current plan, computed once: per stop its floor, door-open and departure times and
+        the load after it; plus how many passengers get off at or after each stop."""
+        spec = self.spec
+        t, floor, load = self.start_time(now), self.anchor_floor, self.onboard
+        sched = {"start": (t, floor, load), "floor": [], "open": [], "depart": [], "load": []}
+        for stop in self.stops:
+            t += spec.travel_time(floor, stop.floor) + spec.door_open
+            sched["open"].append(t)
+            load += stop.load_change()
+            sched["load"].append(load)
+            t += stop.n_moving() * spec.board_mean + stop.extra_s + spec.door_close
+            sched["depart"].append(t)
+            sched["floor"].append(stop.floor)
+            floor = stop.floor
+        drops = [0] * (len(self.stops) + 1)            # drops[k] = passengers off at stops k..n-1
+        for k in range(len(self.stops) - 1, -1, -1):
+            drops[k] = drops[k + 1] + len(self.stops[k].dropoffs)
+        sched["drops"] = drops
+        return sched
 
-    def _closing_starts(self, now):
-        """Predicted moment the doors start closing at stops[0]."""
-        stop = self.stops[0]
-        opened = self.timeline(self.stops[:1], now)[0]
-        return opened + stop.n_moving() * self.spec.board_mean + stop.extra_s
+    def _before(self, sched, i):
+        """(departure time, floor, load) just before original stop i."""
+        if i == 0:
+            return sched["start"]
+        return sched["depart"][i - 1], sched["floor"][i - 1], sched["load"][i - 1]
 
-    def _pickup_options(self, rid, floor, now):
-        """Yield (stops, index of the pickup stop) for every way to add the pickup."""
-        n = len(self.stops)
-        first_slot = 1 if n else 0          # never insert a new stop before the committed stops[0]
-        for i in range(first_slot, n + 1):  # a new stop at slot i
-            stops = self._copy_stops(self.stops)
-            stops.insert(i, Stop(floor, pickups=[rid]))
-            yield stops, i
-        for k in range(n):                  # merge into an existing stop at the same floor
-            if self.stops[k].floor == floor:
-                stops = self._copy_stops(self.stops)
-                stops[k].pickups.append(rid)
-                if k == 0:
-                    closing = self._closing_starts(now)
-                    if now > closing:  # doors already closing: they reopen (as the simulator does)
-                        stops[0].extra_s += (now - closing) + self.spec.door_open
-                yield stops, k
+    def _shift(self, sched, dep, floor, new_floor, next_i, new_dep):
+        """Delay of original stop `next_i` when a stop on `new_floor` (leaving at `new_dep`) is put
+        between the point (dep, floor) and it."""
+        if next_i >= len(sched["floor"]):
+            return 0.0
+        nxt, tr = sched["floor"][next_i], self.spec.travel_time
+        return new_dep + tr(new_floor, nxt) - (dep + tr(floor, nxt))
 
-    def _dropoff_options(self, stops, p, rid, floor):
-        """Yield every way to add the drop-off after pickup index `p`."""
-        for j in range(p + 1, len(stops) + 1):  # a new stop after the pickup
-            candidate = self._copy_stops(stops)
-            candidate.insert(j, Stop(floor, dropoffs=[rid]))
-            yield candidate
-        for k in range(p + 1, len(stops)):      # merge into a later stop at the same floor
-            if stops[k].floor == floor:
-                candidate = self._copy_stops(stops)
-                candidate[k].dropoffs.append(rid)
-                yield candidate
+    def _first_full(self, sched, start):
+        """First original stop from `start` that has no room for one more passenger after it."""
+        for k in range(start, len(sched["load"])):
+            if sched["load"][k] + 1 > self.spec.capacity:
+                return k
+        return len(sched["load"])
+
+    def _options(self, sched, src, dst, now):
+        """Yield (delta, recipe) for every feasible option, in the same order as a plain search:
+        first a new pickup stop at each slot, then joining an existing stop on the pickup floor;
+        for each, first a new drop-off stop after each point, then joining a later stop."""
+        spec, n, tr = self.spec, len(self.stops), self.spec.travel_time
+        one = spec.board_mean + spec.door_close           # dwell of a new stop with one passenger
+        for i in range(1 if n else 0, n + 1):            # new pickup stop before original stop i
+            dep, floor, load = self._before(sched, i)
+            if load + 1 > spec.capacity:
+                continue
+            open_p = dep + tr(floor, src) + spec.door_open
+            dep_p = open_p + one
+            shift_p = self._shift(sched, dep, floor, src, i, dep_p)
+            for option in self._dropoffs(sched, ("new", i, 0.0), i, shift_p, (dep_p, src), now, dst):
+                yield option
+        for k in range(n):                                # join original stop k
+            if sched["floor"][k] != src or sched["load"][k] + 1 > spec.capacity:
+                continue
+            extra = 0.0
+            if k == 0:
+                closing = sched["open"][0] + self.stops[0].n_moving() * spec.board_mean + self.stops[0].extra_s
+                if now > closing:                         # doors already closing: they reopen
+                    extra = (now - closing) + spec.door_open
+            shift_p = spec.board_mean + extra
+            for option in self._dropoffs(sched, ("join", k, extra), k + 1, shift_p, None, now, dst):
+                yield option
+
+    def _dropoffs(self, sched, pickup, after, shift_p, new_stop, now, dst):
+        """Drop-off options once the pickup is placed.
+
+        after    – first original stop delayed by the pickup (by shift_p)
+        new_stop – (departure, floor) of a new pickup stop, or None when joining stop after - 1
+        """
+        spec, n, tr = self.spec, len(sched["floor"]), self.spec.travel_time
+        base = shift_p * sched["drops"][after]            # delay to passengers already planned
+        full = self._first_full(sched, after)             # stops from here on have no room
+        # Points the new drop-off stop can follow: (departure, floor, next original stop).
+        points = [(new_stop[0], new_stop[1], after)] if new_stop else []
+        first = after if new_stop else after - 1          # joining: right after the joined stop too
+        for a in range(first, min(full, n)):
+            points.append((sched["depart"][a] + shift_p, sched["floor"][a], a + 1))
+        for dep, floor, nxt in points:                    # a new drop-off stop
+            open_d = dep + tr(floor, dst) + spec.door_open
+            shift_d = self._shift(sched, dep, floor, dst, nxt, open_d + spec.board_mean + spec.door_close)
+            # the original stop nxt is already delayed by shift_p; shift_d is the extra delay
+            yield base + shift_d * sched["drops"][nxt] + (open_d - now), (pickup, ("new", nxt))
+        for m in range(after, min(full + 1, n)):          # join an original stop on the dst floor
+            if sched["floor"][m] == dst:
+                open_d = sched["open"][m] + shift_p
+                yield base + spec.board_mean * sched["drops"][m + 1] + (open_d - now), (pickup, ("join", m))
+
+    def _build(self, recipe, rid, src, dst):
+        """The new stop list for the chosen option."""
+        (p_kind, p_i, extra), (d_kind, d_i) = recipe
+        stops = [s.copy() for s in self.stops]
+        if p_kind == "join":
+            stops[p_i].pickups.append(rid)
+            stops[p_i].extra_s += extra
+            offset = 0
+        else:
+            stops.insert(p_i, Stop(src, pickups=[rid]))
+            offset = 1
+        if d_kind == "join":
+            stops[d_i + offset].dropoffs.append(rid)
+        else:
+            stops.insert(d_i + offset, Stop(dst, dropoffs=[rid]))
+        return stops

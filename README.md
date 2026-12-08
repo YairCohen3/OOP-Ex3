@@ -52,7 +52,7 @@ Every command has `--help`.
 | `contract/` | the class's JSON schema, example and checks |
 | `docs/` | documents, images and diagram sources |
 | `results/` | experiment data |
-| `tests/` | 127 automatic tests |
+| `tests/` | 138 automatic tests |
 
 **GUI colours:** green = doors open, light green = stopping, blue = moving, grey = idle; the number
 is the passengers inside, and under each name its next stops. Red dots = people waiting; grey cells

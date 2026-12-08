@@ -45,7 +45,8 @@ Check Wi-Fi with `Test-NetConnection 192.168.4.1 -Port 5000` (must say `True`). 
 the board's network the PC has no internet.
 
 Options: `--note "..."` saves a comment with the results; `--tag v2` keeps several versions of one
-link. Afterwards: `py -m tester report` (table) and `py -m tester plot` (charts).
+link; `--pattern up_peak --rate 16 --duration 1800` sets the traffic (default: `lunch`, 10 calls per
+minute, 10 minutes). Afterwards: `py -m tester report` (table) and `py -m tester plot` (charts).
 
 ## Files
 

@@ -9,12 +9,14 @@ import time
 from multiprocessing import Pool
 from pathlib import Path
 
-from algorithm.dispatcher import InsertionDispatcher, NearestDispatcher
+from algorithm.dispatcher import (ClosestCarDispatcher, InsertionDispatcher, NearestDispatcher,
+                                  RoundRobinDispatcher)
 from analysis.metrics import Metrics
 from generator.request_generator import RequestGenerator
 from simulator.simulator import Simulator
 
-ALGORITHMS = {"insertion": InsertionDispatcher, "nearest": NearestDispatcher}
+ALGORITHMS = {"insertion": InsertionDispatcher, "nearest": NearestDispatcher,
+              "closest": ClosestCarDispatcher, "round_robin": RoundRobinDispatcher}
 PATTERNS = ["up_peak", "down_peak", "lunch", "interfloor"]
 RATES = [4, 8, 12, 16]            # requests per minute
 SEEDS = list(range(1, 11))

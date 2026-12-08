@@ -46,6 +46,9 @@ def main():
     r.add_argument("--ble-name", default="ELEVATOR")
     r.add_argument("--note", default="", help="free text saved with the results, e.g. distance")
     r.add_argument("--tag", default="", help="suffix for the result name, e.g. v2 -> wifi_v2")
+    r.add_argument("--pattern", default="lunch", help="traffic pattern (default lunch)")
+    r.add_argument("--rate", type=float, default=10, help="calls per minute (default 10)")
+    r.add_argument("--duration", type=float, default=600, help="seconds (default 600)")
     sub.add_parser("report", help="print and save the comparison table")
     sub.add_parser("plot", help="charts for docs/why_wifi.md (needs matplotlib)")
     args = p.parse_args()
@@ -64,11 +67,16 @@ def main():
 
     with open(args.config, encoding="utf-8") as f:
         config = json.load(f)
-    if not REQUESTS.exists():   # every link is measured on the very same requests
+    workload = (args.pattern, args.rate, args.duration)
+    requests_file = REQUESTS if workload == ("lunch", 10, 600) else \
+        OUT / ("requests_%s_%g_%g.csv" % workload)
+    if not requests_file.exists():   # every link is measured on the very same requests
         OUT.mkdir(parents=True, exist_ok=True)
-        write_requests(RequestGenerator(config).generate(600, 10, "lunch"), REQUESTS)
-    summary, exchanges = run_experiment(make_link(args), config, read_requests(REQUESTS), args.runs,
-                                        args.note)
+        write_requests(RequestGenerator(config).generate(args.duration, args.rate, args.pattern),
+                       requests_file)
+    summary, exchanges = run_experiment(make_link(args), config, read_requests(requests_file),
+                                        args.runs, args.note)
+    summary["workload"] = {"pattern": args.pattern, "rate": args.rate, "duration": args.duration}
     if args.tag:
         summary["link"] += "_" + args.tag
     save(summary, exchanges, OUT)

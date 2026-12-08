@@ -82,3 +82,34 @@ class NearestDispatcher(PlanBasedDispatcher):
         for t, stop in zip(times, stops):
             if rid in stop.pickups:
                 return t, stops  # door-open time at the pickup
+
+
+class ClosestCarDispatcher(PlanBasedDispatcher):
+    """Classic baseline: the elevator whose next stop (or standing floor) is the fewest floors from
+    the caller. It ignores how much work the elevator already has."""
+
+    def evaluate(self, plan, request):
+        option = plan.best_insertion(request)    # how the elevator itself will order its stops
+        if option is None:
+            return None
+        return abs(plan.anchor_floor - request["src"]), option[1]
+
+
+class RoundRobinDispatcher(PlanBasedDispatcher):
+    """Classic baseline: eligible elevators take turns, whatever their state."""
+
+    def start(self, config):
+        PlanBasedDispatcher.start(self, config)
+        self.turn = 0                            # index in self.order of the next elevator's turn
+
+    def evaluate(self, plan, request):
+        option = plan.best_insertion(request)
+        if option is None:
+            return None
+        distance = (self.order.index(plan.spec.id) - self.turn) % len(self.order)
+        return distance, option[1]               # 0 = its turn, 1 = next, ...
+
+    def on_request(self, request):
+        response = PlanBasedDispatcher.on_request(self, request)
+        self.turn = (self.order.index(response["elevator_id"]) + 1) % len(self.order)
+        return response

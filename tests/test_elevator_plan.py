@@ -125,26 +125,23 @@ def test_apply_state_drops_stops_missing_from_reported_queue(specs):
 
 
 class TwoOptionPlan(ElevatorPlan):
-    """Test double: two candidate routes with preset costs (0 for the current plan)."""
+    """Test double: two options with preset added times."""
 
-    def __init__(self, spec, costs):
+    def __init__(self, spec, deltas):
         super().__init__(spec, anchor_floor=0)
-        self.costs = iter([0.0] + costs)
+        self.deltas = deltas
 
-    def cost(self, stops, now):
-        return next(self.costs)
+    def _options(self, sched, src, dst, now):
+        yield self.deltas[0], "first"
+        yield self.deltas[1], "second"
 
-    def _pickup_options(self, rid, floor, now):
-        yield ["first"], 0
-        yield ["second"], 0
-
-    def _dropoff_options(self, stops, p, rid, floor):
-        yield stops
+    def _build(self, recipe, rid, src, dst):
+        return [recipe]
 
 
 def test_route_choice_ignores_differences_below_epsilon(specs):
-    """Routes whose costs differ by less than EPSILON are a tie and the first one found is kept,
-    so single-precision rounding on the ESP32 cannot change the route."""
+    """Options whose added times differ by less than EPSILON are a tie and the first one found is
+    kept, so single-precision rounding on the ESP32 cannot change the route."""
     from algorithm.elevator_plan import EPSILON
     plan = TwoOptionPlan(specs["E1"], [10.0, 10.0 - EPSILON / 2])
     assert plan.best_insertion(req("R1", 0.0, 0, 15)) == (10.0, ["first"])
