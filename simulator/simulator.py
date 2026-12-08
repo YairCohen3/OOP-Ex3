@@ -3,7 +3,7 @@ import heapq
 import random
 
 from algorithm.elevator_spec import ElevatorSpec
-from contract.validator import validate_config, validate_request, validate_response
+from contract.validator import validate_config, validate_requests, validate_response, validate_state
 from simulator.event_log import EventLog
 from simulator.passenger import Passenger
 from simulator.sim_elevator import SimElevator
@@ -15,11 +15,10 @@ PRIORITY = {"ARRIVE": 0, "DOORS_OPEN": 0, "DOORS_CLOSED": 0, "REQUEST": 1}
 class Simulator:
     def __init__(self, config, requests, dispatcher):
         validate_config(config)
-        for r in requests:                       # fail fast: check everything before running
-            validate_request(config, r)
+        validate_requests(config, requests)       # fail fast: check everything before running
         self.config = config
         self.dispatcher = dispatcher
-        self.rng = random.Random(config["seed"])
+        self.seed = config["seed"]
         self.log = EventLog()
         self.now = 0.0
         self.events = []
@@ -61,17 +60,26 @@ class Simulator:
 
     # --- services used by SimElevator ----------------------------------------------------------
 
-    def draw_boarding(self, spec):
-        """One passenger's boarding/exit time: normal(mean, std), floored at min (contract §7)."""
-        return max(self.rng.gauss(spec.board_mean, spec.board_std), spec.board_min)
+    def draw_boarding(self, spec, passenger, action):
+        """Boarding or exit time of one passenger: max(mean + std * z, min) (contract §7).
+
+        z is the passenger's own standard-normal draw, from a random stream seeded by
+        (seed, request id, action). It does not depend on the order of events, so with every
+        algorithm the same passenger gets the same z (and the same time in the same elevator).
+        """
+        z = random.Random("%s:%s:%s" % (self.seed, passenger.request_id, action)).gauss(0.0, 1.0)
+        return max(spec.board_mean + spec.board_std * z, spec.board_min)
 
     def report(self, state):
+        validate_state(state)
         self.dispatcher.on_state(state)
 
     def retry(self, passenger):
         """A passenger who could not board calls again with a new id: R42 -> R42.2 -> R42.3."""
         base = passenger.request_id.split(".")[0]
         attempt = self.attempts.get(base, 1) + 1
+        while "%s.%d" % (base, attempt) in self.passengers:   # never reuse an existing id
+            attempt += 1
         self.attempts[base] = attempt
         self.replaced.add(passenger.request_id)
         self._add_passenger(Passenger("%s.%d" % (base, attempt), self.now, passenger.src, passenger.dst))

@@ -1,6 +1,8 @@
 """The algorithm's model of one elevator. MicroPython-compatible."""
 from algorithm.stop import Stop
 
+EPSILON = 0.001  # seconds. Two costs closer than this are a tie; the first option found wins.
+
 
 class ElevatorPlan:
     """What the algorithm believes an elevator will do.
@@ -45,13 +47,17 @@ class ElevatorPlan:
         return times
 
     def cost(self, stops, now):
-        """Sum of predicted drop-off times of all passengers in `stops` (None if infeasible)."""
+        """Sum over all passengers in `stops` of (predicted drop-off time - now); None if infeasible.
+
+        Measured from `now` so the numbers stay small: on the ESP32 floats have ~7 digits, and an
+        absolute sum after 30 minutes (~40 000 s) would lose millisecond precision.
+        """
         times = self.timeline(stops, now)
         if times is None:
             return None
         total = 0.0
         for t, stop in zip(times, stops):
-            total += t * len(stop.dropoffs)
+            total += (t - now) * len(stop.dropoffs)
         return total
 
     def best_insertion(self, request):
@@ -72,8 +78,8 @@ class ElevatorPlan:
                 c = self.cost(candidate, now)
                 if c is None:
                     continue
-                delta = c - base - now
-                if best is None or delta < best[0]:
+                delta = c - base          # = the new passenger's (D - t) + delay to the others
+                if best is None or delta < best[0] - EPSILON:
                     best = (delta, candidate)
         return best
 

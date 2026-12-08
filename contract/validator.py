@@ -102,6 +102,21 @@ def validate_response(config, request, response):
             f"elevator {response['elevator_id']} does not serve both {request['src']} and {request['dst']}")
 
 
+def validate_requests(config, requests):
+    """Validate a whole request list: every request (rule 6) and unique ids (contract §9)."""
+    seen = set()
+    for r in requests:
+        validate_request(config, r)
+        if r["request_id"] in seen:
+            raise ContractError("duplicate request_id %s" % r["request_id"])
+        seen.add(r["request_id"])
+
+
+def validate_state(state):
+    """Validate an ElevatorState against the schema."""
+    _schema_validate(state, "ElevatorState")
+
+
 def validate_output_row(row):
     """Validate one output.csv row (OutputCsvRow) against the schema."""
     _schema_validate(row, "OutputCsvRow")

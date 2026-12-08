@@ -82,7 +82,8 @@ class Replay:
                 position = spec.position(a, b, t - start) if a != b else a
                 break
         inside = sum(1 for p in self.passengers
-                     if p["elevator_id"] == eid and p["pickup"] <= t < p["dropoff"])
+                     if p["elevator_id"] == eid and p["pickup"] is not None and p["pickup"] <= t
+                     and (p["dropoff"] is None or t < p["dropoff"]))
         return position, doors, inside
 
     def waiting_at(self, t):

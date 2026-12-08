@@ -32,7 +32,9 @@ requests one at a time keeps it from seeing the future.
 
 **Each elevator orders its own stops.** The contract's answer only names the elevator, and the
 elevator reports its own queue. Our elevators order stops with the same routine the dispatcher
-uses, so both always agree on the route.
+uses, so both always agree on the route. The price: every dispatcher run in our simulator –
+including another group's – gets our routing, so comparisons measure *which elevator* is chosen,
+not how stops are ordered.
 
 **The elevator reports its state when its doors finish closing.** Moving and doors take a known
 time, so the dispatcher's prediction can only go wrong at a stop (people get in slower or faster

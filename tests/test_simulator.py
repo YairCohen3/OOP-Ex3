@@ -143,7 +143,36 @@ def test_passenger_left_behind_retries_with_suffix(exact):
     e1.spec.capacity = 1
     log = sim.run()
     attempts = [r["request_id"] for r in log.rows if r["event"] == "ASSIGN" and r["request_id"].startswith("R2")]
-    assert attempts[:3] == ["R2", "R2.2", "R2.3"]          # R2 could not board and called again
-    for rid in attempts[:-1]:
-        assert set(events(log, rid)) == {"ASSIGN"}          # failed attempts: only ASSIGN
-    assert set(events(log, attempts[-1])) == {"ASSIGN", "PICKUP", "DROPOFF"}  # the last one arrives
+    assert attempts == ["R2", "R2.2"]                       # one new call, no storm of retries
+    assert set(events(log, "R2")) == {"ASSIGN"}             # could not board the full car
+    assert set(events(log, "R2.2")) == {"ASSIGN", "PICKUP", "DROPOFF"}
+    # the new call is made when the full car leaves (doors closed at 2.0 + 1.2 + 2.5 = 5.7)
+    assert events(log, "R2.2")["ASSIGN"]["time_s"] == pytest.approx(5.7)
+
+
+def test_duplicate_request_ids_are_rejected(config):
+    from contract.validator import ContractError
+    reqs = [req("R1", 0, 0, 15), req("R1", 1, 0, 5)]
+    with pytest.raises(ContractError, match="duplicate request_id R1"):
+        Simulator(config, reqs, InsertionDispatcher())
+
+
+def test_same_passenger_same_boarding_times_for_every_algorithm(config):
+    """Each passenger's random draw comes from its own stream, not from the order of events, so a
+    passenger who rides the same elevator under both algorithms gets exactly the same times."""
+    reqs = RequestGenerator(config).generate(1800, 8, "up_peak")
+    drawn = {}
+    for cls in (InsertionDispatcher, NearestDispatcher):
+        sim = Simulator(copy.deepcopy(config), reqs, cls())
+        original, log = sim.draw_boarding, {}
+
+        def spy(spec, p, action, original=original, log=log):
+            log[(p.request_id, action)] = (spec.id, original(spec, p, action))
+            return log[(p.request_id, action)][1]
+        sim.draw_boarding = spy
+        sim.run()
+        drawn[cls] = log
+    a, b = drawn[InsertionDispatcher], drawn[NearestDispatcher]
+    same_car = [k for k in a if k in b and a[k][0] == b[k][0]]
+    assert len(same_car) > len(reqs)                       # most passengers ride the same car
+    assert all(a[k][1] == b[k][1] for k in same_car)

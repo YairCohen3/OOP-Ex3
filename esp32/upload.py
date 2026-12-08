@@ -30,7 +30,8 @@ def say(text):
 
 def mpremote(port, *args, check=True):
     cmd = [sys.executable, "-m", "mpremote", "connect", port, *args]
-    say("> " + " ".join(cmd[2:]))
+    shown = [str(Path(a).relative_to(ROOT)) if a.startswith(str(ROOT)) else a for a in cmd[2:]]
+    say("> " + " ".join(shown))
     return subprocess.run(cmd, check=check, capture_output=True, text=True)
 
 

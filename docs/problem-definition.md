@@ -45,6 +45,21 @@ with an elevator, and we cannot change the answer later.
 
 $$\min \sum_i T_i$$
 
+**Formal model.** Elevators $e \in E$ with floors $F_e$ and capacity $C_e$; requests
+$r_i = (t_i, s_i, d_i)$.
+
+| | |
+|---|---|
+| Decision 1 | $x_{i,e} \in \{0,1\}$: request $i$ is served by elevator $e$ |
+| Decision 2 | $\pi_e$: the order of $e$'s stops (each stop = a floor + who gets in and out) |
+| One elevator each | $\sum_e x_{i,e} = 1$ |
+| Eligible elevator | $x_{i,e} = 1 \Rightarrow s_i \in F_e \wedge d_i \in F_e$ |
+| Pickup before drop-off | $t_i \le P_i < D_i$ |
+| Capacity | passengers on board of $e$ at any moment $\le C_e$ |
+| Online | $x_{i,\cdot}$ is fixed at $t_i$, using only $r_1 \dots r_i$ and the elevator reports received before $t_i$; it never changes |
+
+$P_i$ and $D_i$ follow from $x$, $\pi$ and the physics below.
+
 **Travel time** over $\Delta$ floors, from rest to rest, with top speed $v$ and acceleration $a$:
 
 $$

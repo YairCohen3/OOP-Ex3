@@ -56,3 +56,9 @@ def test_compare_table():
     assert lines[0].split()[:2] == ["run", "passengers"]
     assert lines[1].startswith("insertion") and "30.0" in lines[1]
     assert lines[2].startswith("nearest") and "40.0" in lines[2]
+
+
+def test_empty_output_does_not_crash():
+    s = Metrics([]).summary()
+    assert s["passengers"] == 0 and s["mean_total"] is None
+    assert "-" in Metrics.compare({"empty": Metrics([])})

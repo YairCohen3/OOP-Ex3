@@ -37,7 +37,7 @@ This code also runs on the ESP32, so it uses only basic Python (a test checks th
 |---|---|---|
 | `start_time(now: float)` | `float` | when the plan starts; an idle car cannot leave before `now` |
 | `timeline(stops: list, now: float)` | `list[float]` or `None` | time the doors open at each stop; `None` if the car would be overfull |
-| `cost(stops: list, now: float)` | `float` or `None` | sum of drop-off times |
+| `cost(stops: list, now: float)` | `float` or `None` | sum of (drop-off time − now) – small numbers, so float32 on the ESP32 stays accurate |
 | `best_insertion(request: dict)` | `(float, list[Stop])` or `None` | cheapest way to add the request: added total time and the new stops; does not change the plan |
 | `commit(stops: list, now: float)` | – | adopt the new stops |
 | `apply_state(state: dict)` | – | correct the plan from a real report |
@@ -45,7 +45,8 @@ This code also runs on the ESP32, so it uses only basic Python (a test checks th
 
 How it works: it starts from the next moment the car is at rest with closed doors and adds travel
 and stop times stop by stop. A car already heading to a stop keeps it first; if someone joins a stop
-whose doors are closing, the plan adds the time to reopen them.
+whose doors are closing, the plan adds the time to reopen them. Two routes whose costs differ by
+less than `EPSILON` (1 ms) are a tie and the first one found is kept.
 
 ### Dispatchers
 
@@ -69,7 +70,7 @@ commits it. An elevator wins only if cheaper by more than 1 ms (`EPSILON`), so t
 | `Simulator(config: dict, requests: list, dispatcher: Dispatcher)` | | checks the input, creates the elevators |
 | `Simulator.run()` | `EventLog` | runs until every passenger arrives |
 | `Simulator.schedule(time: float, kind: str, target, token: int = None)` | – | add a future event |
-| `Simulator.draw_boarding(spec)` | `float` s | one random boarding time from the seed |
+| `Simulator.draw_boarding(spec, passenger, action: str)` | `float` s | boarding (`"in"`) or exit (`"out"`) time of one passenger |
 | `SimElevator(spec)` . `assign(passenger, sim)` | – | add a passenger and order the stops |
 | `SimElevator.handle(kind: str, sim)` | – | react to `ARRIVE`, `DOORS_OPEN`, `DOORS_CLOSED` |
 | `SimElevator.state_report(now: float)` | `dict` ElevatorState | the report sent when doors close |
@@ -80,15 +81,17 @@ commits it. An elevator wins only if cheaper by more than 1 ms (`EPSILON`), so t
 | `Link.open()` / `send_line(line: str)` / `recv_line()` → `str` / `close()` | | one connection: `TcpLink`, `BleLink`, `SerialLink`, `LoopbackLink` |
 
 The simulator jumps from event to event in time order; at the same moment elevator events go before
-requests. Random times are drawn in a fixed order (exits, then boardings, by id), so the same seed
-always gives the same run. A passenger who cannot board calls again as `R42.2`.
+requests. Each passenger's random boarding and exit times come from their own random stream,
+seeded by `(seed, request id, in/out)`: they do not depend on the order of events, so every
+algorithm sees the same random draw for the same passenger. The input is checked first, including
+unique request ids. A passenger who finds the car full calls again as `R42.2` when that car leaves.
 
 ## Output (`output.csv`)
 
 The output has the same columns as the request list plus `elevator_id`, `event` and `floor`
 (class contract). Each passenger has three lines: `ASSIGN` (the allocation), `PICKUP` and `DROPOFF`.
-All lines of one elevator on one floor form **one stop**.
-`python -m analysis output.csv --stops stops.csv` writes them as **one line per stop**:
+All lines of one elevator on one floor form **one stop**. The simulator also writes
+`<output>_stops.csv` with **one line per stop** (`analysis/stops.py`):
 
 ```
 time_s,elevator_id,floor,picked_up,dropped_off
@@ -100,7 +103,7 @@ time_s,elevator_id,floor,picked_up,dropped_off
 
 | Class / function | Returns | Does |
 |---|---|---|
-| `validate_config(config)`, `validate_request(config, request)`, `validate_response(config, request, response)` | – (raises `ContractError`) | schema + class rules |
+| `validate_config(config)`, `validate_requests(config, requests)`, `validate_response(config, request, response)`, `validate_state(state)` | – (raises `ContractError`) | schema + class rules (incl. unique ids) |
 | `RequestGenerator(config, seed=None)` . `generate(duration_s, rate_per_min, pattern)` | `list[dict]` | random passengers: `up_peak`, `down_peak`, `lunch`, `interfloor` |
 | `Metrics(rows)` . `summary()` | `dict` | mean / p95 / max total time, waiting time |
 | `stops_from_rows(rows)` | `list[dict]` | one entry per stop |
@@ -126,5 +129,7 @@ Every answer includes how long the board took to compute it.
 ## Gaps in the class contract
 
 1. A passenger who calls again gets a new id, so their real waiting time is lost.
-2. The order of random draws is not defined, so two simulators with the same seed can differ.
+2. How to use the seed is not defined, so two simulators with the same seed can differ. (Ours:
+   one random stream per passenger.)
 3. There is no passenger weight, so the weight limit needs a sensor.
+4. §12 says the output adds "two" columns; it adds three (`elevator_id`, `event`, `floor`).

@@ -93,3 +93,12 @@ def test_active_requests_and_queues(config):
 
     assert replay.active_requests(31.0) == []
     assert replay.queue_at("E1", 31.0) == []
+
+
+def test_replay_of_incomplete_output(config):
+    """Another group's file may contain a passenger who was assigned but never picked up."""
+    rows = [{"request_id": "R1", "time_s": 0.0, "src": 0, "dst": 7, "elevator_id": "E1",
+             "event": "ASSIGN", "floor": 0}]
+    replay = Replay(config, rows)
+    assert replay.elevator_at("E1", 0.5)[2] == 0
+    assert replay.waiting_at(0.5) == {0: 1}

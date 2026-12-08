@@ -24,9 +24,11 @@ physics and routing; it ignores the delay to others.
 
 Added total time of an option $P$ for a request made at time $t$:
 
-$$\Delta = \text{cost}(P) - \text{cost}(\text{current plan}) - t, \qquad \text{cost} = \sum \text{drop-off times}$$
+$$\Delta = \text{cost}(P) - \text{cost}(\text{current plan}), \qquad \text{cost} = \sum (\text{drop-off time} - t)$$
 
-Since call times never change, the drop-off times alone decide the total.
+Call times never change, so the drop-off times alone decide the total. Measuring from $t$ keeps the
+numbers small, which matters for the ESP32's less precise floats. Options closer than 1 ms are a
+tie: the first one found (route) or the elevator listed first (choice) wins.
 
 Options per elevator with $n$ planned stops: $\dfrac{(n+1)(n+2)}{2}$, each checked in $O(n)$.
 
@@ -64,4 +66,4 @@ These numbers are checked by the tests.
 | Elevator full along the way | the pickup is planned after people get out; the end of the list always has room |
 | Elevator already heading to a stop | that stop stays first |
 | Doors closing when someone joins | they reopen |
-| Someone cannot board | they call again |
+| Someone cannot board | they call again when the full car leaves (cannot happen in our simulator: elevators plan with the same capacity rule) |

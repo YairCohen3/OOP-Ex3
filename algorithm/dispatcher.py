@@ -3,10 +3,8 @@
 All messages are plain dicts in the exact shape of the class contract
 (SimulationConfig, Request, Response, ElevatorState).
 """
-from algorithm.elevator_plan import ElevatorPlan
+from algorithm.elevator_plan import EPSILON, ElevatorPlan   # EPSILON: ties within 1 ms
 from algorithm.elevator_spec import ElevatorSpec
-
-EPSILON = 0.001  # seconds. Two costs closer than this are a tie; the earlier elevator in config wins.
 
 
 class Dispatcher:

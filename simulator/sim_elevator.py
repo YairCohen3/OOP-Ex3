@@ -20,6 +20,7 @@ class SimElevator:
         self.inside = []          # Passengers on board
         self.boarded = set()      # request_ids already handled at the current stop
         self.closing_at = None    # when boarding ends and the doors start closing
+        self.left_behind = []     # passengers who found the car full; they call again when it leaves
         self.token = 0            # invalidates a scheduled DOORS_CLOSED when boarding is extended
 
     # --- called by the simulator -----------------------------------------------------------
@@ -70,17 +71,17 @@ class SimElevator:
         boarding, left_behind = waiting[:max(free, 0)], waiting[max(free, 0):]
 
         total = 0.0
-        for p in exiting:            # draw order: exits first, then boardings, each by request_id
-            total += sim.draw_boarding(self.spec)
+        for p in exiting:
+            total += sim.draw_boarding(self.spec, p, "out")
             self.inside.remove(p)
             p.dropoff_time = sim.now
             sim.log.record(p, "DROPOFF", sim.now, self.floor)
         for p in boarding:
-            total += sim.draw_boarding(self.spec)
+            total += sim.draw_boarding(self.spec, p, "in")
             self._board(p, sim)
         for p in left_behind:
             self._forget(p.request_id)
-            sim.retry(p)
+            self.left_behind.append(p)
 
         self.closing_at = sim.now + total
         self._schedule_close(sim)
@@ -92,6 +93,9 @@ class SimElevator:
         self.boarded = set()
         sim.report(report)
         self._depart(sim)
+        for p in self.left_behind:   # they watched the full car leave, and call again now
+            sim.retry(p)
+        self.left_behind = []
 
     # --- helpers ---------------------------------------------------------------------------
 
@@ -102,11 +106,15 @@ class SimElevator:
         sim.log.record(p, "PICKUP", sim.now, self.floor)
 
     def _forget(self, rid):
-        """Remove a passenger who could not board from the remaining planned stops."""
+        """Remove a passenger who could not board from every planned stop, including the current
+        one (so a reopening of the doors does not try to board them again)."""
         current, rest = self.plan.stops[0], self.plan.stops[1:]
+        if rid in current.pickups:
+            current.pickups.remove(rid)
         for s in rest:
-            if rid in s.dropoffs:
-                s.dropoffs.remove(rid)
+            for ids in (s.pickups, s.dropoffs):
+                if rid in ids:
+                    ids.remove(rid)
         self.plan.stops = [current] + [s for s in rest if s.n_moving() > 0]
 
     def _at_current_stop(self, passenger):
@@ -120,9 +128,9 @@ class SimElevator:
             # Doors still open: board behind the others, if there is room.
             if len(self.inside) >= self.spec.capacity:
                 self._forget(p.request_id)
-                sim.retry(p)
+                self.left_behind.append(p)
                 return
-            self.closing_at += sim.draw_boarding(self.spec)
+            self.closing_at += sim.draw_boarding(self.spec, p, "in")
             self._board(p, sim)
             self._schedule_close(sim)
         else:

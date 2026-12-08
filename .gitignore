@@ -9,3 +9,4 @@ venv/
 /requests.csv
 /output.csv
 /stops.csv
+/*_stops.csv

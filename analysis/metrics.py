@@ -53,6 +53,10 @@ class Metrics:
     def summary(self):
         total, wait = self.totals(), self.waits()
         n = len(total)
+        if n == 0:                                   # nothing arrived: report counts only
+            return {"passengers": 0, "mean_total": None, "p95_total": None, "max_total": None,
+                    "mean_wait": None, "max_wait": None, "retries": self.retries,
+                    "unfinished": len(self.unfinished)}
         return {
             "passengers": n,
             "mean_total": sum(total) / n,
@@ -73,6 +77,7 @@ class Metrics:
         lines = ["%-*s  %s" % (width, "run", "  ".join("%10s" % c for c in cols))]
         for name, m in runs.items():
             s = m.summary()
-            cells = [("%10d" % s[c]) if isinstance(s[c], int) else ("%10.1f" % s[c]) for c in cols]
+            cells = [("%10s" % "-") if s[c] is None else ("%10d" % s[c]) if isinstance(s[c], int)
+                     else ("%10.1f" % s[c]) for c in cols]
             lines.append("%-*s  %s" % (width, name, "  ".join(cells)))
         return "\n".join(lines)
