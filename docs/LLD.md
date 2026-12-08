@@ -58,6 +58,8 @@ less than `EPSILON` (1 ms) are a tie and the first one found is kept.
 | `PlanBasedDispatcher.evaluate(plan, request)` | `(float, list[Stop])` or `None` | cost of adding the request to one elevator; subclasses define it |
 | `InsertionDispatcher.evaluate` | | cost = added total time of everyone |
 | `NearestDispatcher.evaluate` | | cost = pickup time of the new passenger (baseline) |
+| `ClosestCarDispatcher.evaluate` | | cost = floors from the elevator's next stop to the caller (classic baseline) |
+| `RoundRobinDispatcher.evaluate` | | cost = how far the elevator is from its turn (classic baseline) |
 
 `PlanBasedDispatcher.on_request` asks every elevator in config order, picks the lowest cost and
 commits it. An elevator wins only if cheaper by more than 1 ms (`EPSILON`), so the PC and the ESP32

@@ -4,9 +4,9 @@ A destination-dispatch elevator system: a request generator, a simulator with a 
 algorithm, and an ESP32 that runs the same algorithm over Wi-Fi.
 
 **In short:** our algorithm gives each new passenger to the elevator where they add the least to
-everyone's total travel time. In 320 simulations it beat the nearest-elevator approach on average
-in every tested condition – by 13–16 % in morning rush at normal loads. In our tests on the ESP32
-it made exactly the same decisions as on the PC.
+everyone's total travel time. In 640 simulations it beat every baseline on average in every tested
+condition – 13–77 % better than classic rules, and 13–16 % better than a smart nearest-elevator rule
+in morning rush. On the ESP32 it makes the same decisions as on the PC, in under 0.25 s.
 
 ![GUI](docs/images/gui.png)
 

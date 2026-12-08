@@ -17,8 +17,11 @@ For a new request:
 
 The elevators order their stops with the same routine, so the prediction is the real route.
 
-**Baseline (`NearestDispatcher`):** the elevator that picks the new passenger up first. Same
-physics and routing; it ignores the delay to others.
+**Baselines** (same physics and routing, only the choice differs):
+
+- **Nearest** – the elevator that picks the new passenger up first; ignores the delay to others.
+- **Closest car** (classic) – the elevator whose next stop is the fewest floors away.
+- **Round-robin** (classic) – elevators take turns.
 
 ## Formulas
 

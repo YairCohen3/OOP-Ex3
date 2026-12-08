@@ -61,12 +61,22 @@ Wi-Fi is wireless and about ten times faster than BLE. Its downside is joining a
 building the controller would use the building's network. BLE's advantage, low power, does not
 matter for an elevator controller that is always plugged in.
 
-## The real bottleneck
+## The real bottleneck – and how we fixed it
 
 ![Compute vs transmission](images/transport_breakdown.png)
 
-The board needs about 150 ms on average to decide (up to 1.5 s with long queues) – much more than
-any link. Making the algorithm faster on the board matters more than the link.
+In these runs the board needed about 150 ms on average to decide (up to 1.5 s) – far more than any
+link. We then made the algorithm's search faster (same decisions, 9–37× less work) and measured
+again on the board over Wi-Fi:
+
+| Traffic | Board time per request (mean / max) | Same as PC |
+|---|---|---|
+| `lunch` 10/min, 10 min | 30 / 85 ms (was 307 / 1502 ms) | 3/3 |
+| `up_peak` 16/min, 30 min | 84 / 173 ms | 1/1 |
+| `interfloor` 12/min, 30 min | 106 / 227 ms | 1/1 |
+
+The Wi-Fi time in that later session was typically 7–13 ms, like before, but a few messages were
+slow (up to 1 s), so the link's worst case varies between sessions.
 
 ## Limits
 

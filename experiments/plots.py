@@ -4,8 +4,10 @@ from pathlib import Path
 from experiments.analysis import compare, paired
 from experiments.runner import PATTERNS, RATES, load
 
-COLORS = {"insertion": "#257de0", "nearest": "#f47230"}     # validated palette, slots 1-2
-LABELS = {"insertion": "Insertion", "nearest": "Nearest"}
+COLORS = {"insertion": "#257de0", "nearest": "#f47230",       # validated palette, slots 1-4
+          "closest": "#00b894", "round_robin": "#f2a600"}
+LABELS = {"insertion": "Insertion", "nearest": "Nearest", "closest": "Closest car",
+          "round_robin": "Round-robin"}
 INK, MUTED, GRID = "#1f1f1f", "#6b6b6b", "#e6e6e6"
 
 
@@ -32,7 +34,7 @@ def plot_all(runs_file, img_dir):
     fig, axes = plt.subplots(2, 2, figsize=(9, 6.4), dpi=150, sharex=True)
     for ax, pattern in zip(axes.flat, PATTERNS):
         ends = {}
-        for alg in ("insertion", "nearest"):
+        for alg in COLORS:
             xs, means, lo, hi = [], [], [], []
             for rate in RATES:
                 v = [r["mean_total"] for r in rows if r["pattern"] == pattern and r["rate"] == rate
@@ -43,20 +45,22 @@ def plot_all(runs_file, img_dir):
                 sd = (sum((x - m) ** 2 for x in v) / max(len(v) - 1, 1)) ** 0.5
                 h = 2.262 * sd / len(v) ** 0.5
                 xs.append(rate), means.append(m), lo.append(m - h), hi.append(m + h)
-            ax.fill_between(xs, lo, hi, color=COLORS[alg], alpha=0.15, linewidth=0)
-            ax.plot(xs, means, color=COLORS[alg], linewidth=2, marker="o", markersize=6,
+            if not xs:
+                continue
+            ax.fill_between(xs, lo, hi, color=COLORS[alg], alpha=0.12, linewidth=0)
+            ax.plot(xs, means, color=COLORS[alg], linewidth=2, marker="o", markersize=5,
                     label=LABELS[alg])
-            ends[alg] = (xs[-1], means[-1]) if xs else None
-        if all(ends.values()):                     # end labels, pushed apart so they never overlap
-            top = max(ends.values(), key=lambda e: e[1])[1]
-            gap = 0.07 * top
-            (xi, yi), (xn, yn) = ends["insertion"], ends["nearest"]
-            mid = (yi + yn) / 2
-            yn_lab, yi_lab = max(yn, mid + gap / 2), min(yi, mid - gap / 2)
-            ax.text(xn + 0.4, yn_lab, "Nearest %.0f s" % yn, va="center", color=INK, fontsize=8)
-            ax.text(xi + 0.4, yi_lab, "Insertion %.0f s" % yi, va="center", color=INK, fontsize=8)
+            ends[alg] = means[-1]
+        if ends:                                    # end labels, pushed apart so they never overlap
+            gap = 0.075 * max(ends.values())
+            placed = []
+            for alg, y in sorted(ends.items(), key=lambda kv: kv[1]):
+                y_lab = max([y] + [p + gap for p in placed])
+                placed.append(y_lab)
+                ax.text(RATES[-1] + 0.4, y_lab, "%s %.0f s" % (LABELS[alg], y), va="center",
+                        color=INK, fontsize=8)
         ax.set_title(pattern, color=INK, fontsize=11, loc="left")
-        ax.set_xlim(3, 20.5)
+        ax.set_xlim(3, 21.5)
         ax.set_ylim(0, None)
         ax.set_xticks(RATES)
         _style(ax)

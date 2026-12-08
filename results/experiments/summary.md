@@ -1,10 +1,10 @@
 # Experiment summary
 
-Positive = insertion is lower (better). 320 runs. Times in seconds.
+Positive = insertion is lower (better). 640 runs. Times in seconds.
 
-## Mean total time
+## Mean total time – vs. nearest
 
-| Pattern | Rate (/min) | Insertion | Nearest | Insertion better by | 95% CI | Insertion wins |
+| Pattern | Rate (/min) | Insertion | nearest | Insertion better by | 95% CI | Insertion wins |
 |---|---|---|---|---|---|---|
 | up_peak | 4 | 49.9 | 57.8 | +12.8 % | ±6.0 | 9/10 |
 | up_peak | 8 | 81.9 | 97.3 | +15.8 % | ±3.6 | 10/10 |
@@ -23,9 +23,9 @@ Positive = insertion is lower (better). 320 runs. Times in seconds.
 | interfloor | 12 | 282.9 | 292.3 | +3.0 % | ±4.1 | 6/10 |
 | interfloor | 16 | 458.7 | 470.3 | +2.4 % | ±1.5 | 8/10 |
 
-## p95 total time
+## p95 total time – vs. nearest
 
-| Pattern | Rate (/min) | Insertion | Nearest | Insertion better by | 95% CI | Insertion wins |
+| Pattern | Rate (/min) | Insertion | nearest | Insertion better by | 95% CI | Insertion wins |
 |---|---|---|---|---|---|---|
 | up_peak | 4 | 100.6 | 112.8 | +10.2 % | ±7.7 | 9/10 |
 | up_peak | 8 | 165.6 | 206.5 | +19.8 % | ±5.4 | 10/10 |
@@ -44,9 +44,9 @@ Positive = insertion is lower (better). 320 runs. Times in seconds.
 | interfloor | 12 | 677.6 | 693.4 | +2.2 % | ±3.9 | 7/10 |
 | interfloor | 16 | 1127.8 | 1159.8 | +2.5 % | ±3.3 | 8/10 |
 
-## Max total time
+## Max total time – vs. nearest
 
-| Pattern | Rate (/min) | Insertion | Nearest | Insertion better by | 95% CI | Insertion wins |
+| Pattern | Rate (/min) | Insertion | nearest | Insertion better by | 95% CI | Insertion wins |
 |---|---|---|---|---|---|---|
 | up_peak | 4 | 168.5 | 211.1 | +16.6 % | ±13.1 | 8/10 |
 | up_peak | 8 | 352.6 | 362.1 | +2.1 % | ±13.7 | 6/10 |
@@ -65,9 +65,9 @@ Positive = insertion is lower (better). 320 runs. Times in seconds.
 | interfloor | 12 | 884.3 | 943.0 | +5.8 % | ±5.4 | 8/10 |
 | interfloor | 16 | 1413.2 | 1403.7 | -1.0 % | ±3.9 | 6/10 |
 
-## Mean waiting time
+## Mean waiting time – vs. nearest
 
-| Pattern | Rate (/min) | Insertion | Nearest | Insertion better by | 95% CI | Insertion wins |
+| Pattern | Rate (/min) | Insertion | nearest | Insertion better by | 95% CI | Insertion wins |
 |---|---|---|---|---|---|---|
 | up_peak | 4 | 23.8 | 26.8 | +8.8 % | ±10.0 | 9/10 |
 | up_peak | 8 | 41.8 | 48.5 | +14.0 % | ±4.8 | 10/10 |
@@ -85,3 +85,45 @@ Positive = insertion is lower (better). 320 runs. Times in seconds.
 | interfloor | 8 | 101.7 | 105.5 | +3.8 % | ±3.7 | 8/10 |
 | interfloor | 12 | 215.8 | 223.9 | +3.4 % | ±4.7 | 6/10 |
 | interfloor | 16 | 388.3 | 399.3 | +2.7 % | ±1.7 | 9/10 |
+
+## Mean total time – vs. closest
+
+| Pattern | Rate (/min) | Insertion | closest | Insertion better by | 95% CI | Insertion wins |
+|---|---|---|---|---|---|---|
+| up_peak | 4 | 49.9 | 86.5 | +41.8 % | ±4.6 | 10/10 |
+| up_peak | 8 | 81.9 | 279.2 | +69.5 % | ±4.5 | 10/10 |
+| up_peak | 12 | 130.5 | 565.5 | +76.9 % | ±1.7 | 10/10 |
+| up_peak | 16 | 237.6 | 948.5 | +74.8 % | ±2.3 | 10/10 |
+| down_peak | 4 | 52.0 | 103.9 | +49.4 % | ±3.7 | 10/10 |
+| down_peak | 8 | 84.1 | 187.8 | +54.3 % | ±4.8 | 10/10 |
+| down_peak | 12 | 121.4 | 323.1 | +61.7 % | ±3.9 | 10/10 |
+| down_peak | 16 | 168.2 | 433.6 | +60.9 % | ±3.6 | 10/10 |
+| lunch | 4 | 50.4 | 75.0 | +32.2 % | ±4.4 | 10/10 |
+| lunch | 8 | 87.9 | 152.8 | +42.0 % | ±4.3 | 10/10 |
+| lunch | 12 | 130.0 | 303.7 | +56.7 % | ±3.3 | 10/10 |
+| lunch | 16 | 186.4 | 492.9 | +61.9 % | ±2.7 | 10/10 |
+| interfloor | 4 | 78.9 | 113.1 | +29.7 % | ±5.2 | 10/10 |
+| interfloor | 8 | 153.9 | 231.3 | +33.4 % | ±3.1 | 10/10 |
+| interfloor | 12 | 282.9 | 457.5 | +37.9 % | ±3.7 | 10/10 |
+| interfloor | 16 | 458.7 | 694.3 | +33.8 % | ±2.9 | 10/10 |
+
+## Mean total time – vs. round_robin
+
+| Pattern | Rate (/min) | Insertion | round_robin | Insertion better by | 95% CI | Insertion wins |
+|---|---|---|---|---|---|---|
+| up_peak | 4 | 49.9 | 57.8 | +13.3 % | ±3.9 | 10/10 |
+| up_peak | 8 | 81.9 | 127.7 | +34.8 % | ±5.4 | 10/10 |
+| up_peak | 12 | 130.5 | 323.0 | +59.7 % | ±3.5 | 10/10 |
+| up_peak | 16 | 237.6 | 548.7 | +56.7 % | ±3.8 | 10/10 |
+| down_peak | 4 | 52.0 | 63.8 | +17.9 % | ±4.2 | 10/10 |
+| down_peak | 8 | 84.1 | 122.1 | +30.9 % | ±3.7 | 10/10 |
+| down_peak | 12 | 121.4 | 201.0 | +39.2 % | ±3.5 | 10/10 |
+| down_peak | 16 | 168.2 | 347.5 | +51.5 % | ±2.5 | 10/10 |
+| lunch | 4 | 50.4 | 60.9 | +17.0 % | ±4.3 | 10/10 |
+| lunch | 8 | 87.9 | 119.4 | +26.2 % | ±2.9 | 10/10 |
+| lunch | 12 | 130.0 | 204.3 | +36.0 % | ±2.9 | 10/10 |
+| lunch | 16 | 186.4 | 330.9 | +43.3 % | ±3.6 | 10/10 |
+| interfloor | 4 | 78.9 | 91.6 | +13.2 % | ±4.1 | 10/10 |
+| interfloor | 8 | 153.9 | 183.6 | +16.0 % | ±4.0 | 10/10 |
+| interfloor | 12 | 282.9 | 355.7 | +20.3 % | ±3.1 | 10/10 |
+| interfloor | 16 | 458.7 | 568.6 | +19.1 % | ±4.0 | 10/10 |

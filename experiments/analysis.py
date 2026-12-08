@@ -7,15 +7,18 @@ METRICS = [("mean_total", "Mean total time"), ("p95_total", "p95 total time"),
            ("max_total", "Max total time"), ("mean_wait", "Mean waiting time")]
 
 
-def paired(rows, metric):
-    """{(pattern, rate): [(insertion, nearest), ...]} over seeds."""
+BASELINES = ["nearest", "closest", "round_robin"]
+
+
+def paired(rows, metric, baseline="nearest"):
+    """{(pattern, rate): [(insertion, baseline), ...]} over seeds."""
     by_key = {}
     for r in rows:
         by_key.setdefault((r["pattern"], r["rate"], r["seed"]), {})[r["algorithm"]] = r[metric]
     pairs = {}
     for (pattern, rate, _), v in sorted(by_key.items()):
-        if "insertion" in v and "nearest" in v:
-            pairs.setdefault((pattern, rate), []).append((v["insertion"], v["nearest"]))
+        if "insertion" in v and baseline in v:
+            pairs.setdefault((pattern, rate), []).append((v["insertion"], v[baseline]))
     return pairs
 
 
@@ -32,9 +35,9 @@ def compare(pairs):
             "ci_pct": half, "wins": sum(a < b for a, b in pairs)}
 
 
-def table(rows, metric):
-    pairs = paired(rows, metric)
-    lines = ["| Pattern | Rate (/min) | Insertion | Nearest | Insertion better by | 95% CI | Insertion wins |",
+def table(rows, metric, baseline="nearest"):
+    pairs = paired(rows, metric, baseline)
+    lines = ["| Pattern | Rate (/min) | Insertion | %s | Insertion better by | 95%% CI | Insertion wins |" % baseline,
              "|---|---|---|---|---|---|---|"]
     for pattern in PATTERNS:
         for rate in RATES:
@@ -51,7 +54,9 @@ def write_summary(runs_file, out_file):
     parts = ["# Experiment summary", "",
              "Positive = insertion is lower (better). %d runs. Times in seconds." % len(rows)]
     for metric, title in METRICS:
-        parts += ["", "## " + title, "", table(rows, metric)]
+        parts += ["", "## " + title + " – vs. nearest", "", table(rows, metric)]
+    for baseline in BASELINES[1:]:
+        parts += ["", "## Mean total time – vs. " + baseline, "", table(rows, "mean_total", baseline)]
     text = "\n".join(parts) + "\n"
     with open(out_file, "w", encoding="utf-8") as f:
         f.write(text)
