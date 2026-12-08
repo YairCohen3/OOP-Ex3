@@ -1,12 +1,13 @@
 # Smart Elevator Allocation
 
-A destination-dispatch elevator system: a request generator, a simulator with a GUI, an allocation
-algorithm, and an ESP32 that runs the same algorithm over Wi-Fi.
+Passengers type their destination before they get in, and the system tells them which elevator to
+take. This project has a passenger generator, a building simulator with an animated view, the
+algorithm that picks the elevator, and an ESP32 board that runs the same algorithm over Wi-Fi.
 
-**In short:** our algorithm gives each new passenger to the elevator where they add the least to
-everyone's total travel time. In 640 simulations it beat every baseline on average in every tested
-condition – 13–77 % better than classic rules, and 13–16 % better than a smart nearest-elevator rule
-in morning rush. On the ESP32 it makes the same decisions as on the PC, in under 0.25 s.
+**In short:** each new passenger gets the elevator where they add the least to everyone's total
+trip time. In 640 simulations this beat every other rule we tried: 13–77 % faster than simple
+rules, and 13–16 % faster than "the elevator that picks you up first" in the morning rush. On the
+ESP32 it makes the same choices as on the PC, in under 0.25 s.
 
 ![GUI](docs/images/gui.png)
 
@@ -14,15 +15,15 @@ in morning rush. On the ESP32 it makes the same decisions as on the PC, in under
 
 | | |
 |---|---|
-| [The problem](docs/problem-definition.md) | what we optimize, rules, formulas |
-| [High-level design](docs/HLD.md) | components and how they talk |
+| [The problem](docs/problem-definition.md) | what we try to improve, and the rules |
+| [High-level design](docs/HLD.md) | the main parts and how they talk |
 | [Low-level design](docs/LLD.md) | classes and methods |
 | [Allocation method](docs/allocation-method.md) | the algorithm, with an example |
 | [Testing](docs/testing-strategy.md) | what we test and how |
 | [Results](docs/results.md) | experiments and conclusions |
-| [Why Wi-Fi](docs/why_wifi.md) | choosing the link to the ESP32 |
+| [Why Wi-Fi](docs/why_wifi.md) | how we chose the link to the ESP32 |
 | [ESP32 setup](docs/esp32-setup.md) | step-by-step guide for the board |
-| [Class contract](docs/class-contract.he.md) | the shared formats agreed in class (Hebrew) |
+| [Class contract](docs/class-contract.he.md) | the file formats agreed in class (Hebrew) |
 
 ## Run
 
@@ -43,17 +44,18 @@ Every command has `--help`.
 
 | Folder | Content |
 |---|---|
-| `algorithm/` | the allocation algorithm (also runs on the ESP32) |
+| `algorithm/` | the algorithm (also runs on the ESP32) |
 | `simulator/` | the building simulation |
 | `generator/` | creates passengers |
 | `gui/` | animated replay |
-| `analysis/`, `experiments/` | metrics and algorithm comparison |
+| `analysis/`, `experiments/` | metrics and comparing algorithms |
 | `esp32/`, `tester/` | board code and link measurements |
-| `contract/` | the class's JSON schema, example and checks |
+| `contract/` | the class's file formats and their checks |
 | `docs/` | documents, images and diagram sources |
 | `results/` | experiment data |
 | `tests/` | 137 automatic tests |
 
-**GUI colours:** green = doors open, light green = stopping, blue = moving, grey = idle; the number
-is the passengers inside, and under each name its next stops. Red dots = people waiting; grey cells
-= floors that elevator skips. On the right: active requests (red = waiting, blue = riding).
+**Reading the GUI:** green = doors open, light green = stopping, blue = moving, grey = idle. The
+number is how many people are inside; under each name are its next stops. Red dots = people
+waiting; grey cells = floors that elevator skips. On the right: open requests (red = waiting,
+blue = riding).
