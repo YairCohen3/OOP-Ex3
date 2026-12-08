@@ -4,8 +4,9 @@ A destination-dispatch elevator system: a request generator, a simulator with a 
 algorithm, and an ESP32 that runs the same algorithm over Wi-Fi.
 
 **In short:** our algorithm gives each new passenger to the elevator where they add the least to
-everyone's total travel time. In 320 simulations it beat the nearest-elevator approach in every
-case, by 12–18 % in morning rush. On the ESP32 it makes exactly the same decisions as on the PC.
+everyone's total travel time. In 320 simulations it beat the nearest-elevator approach on average
+in every tested condition – by 13–16 % in morning rush at normal loads. In our tests on the ESP32
+it made exactly the same decisions as on the PC.
 
 ![GUI](docs/images/gui.png)
 
@@ -30,8 +31,8 @@ Python 3.10 or newer.
 ```bash
 pip install -r requirements.txt
 python -m generator --config contract/example.config.json --out requests.csv --pattern up_peak
-python -m simulator --config contract/example.config.json --requests requests.csv --out output.csv
-python -m analysis output.csv --stops stops.csv     # metrics + one line per elevator stop
+python -m simulator --config contract/example.config.json --requests requests.csv --out output.csv   # also writes output_stops.csv
+python -m analysis output.csv                       # metrics
 python -m gui --config contract/example.config.json --output output.csv
 pytest
 ```
