@@ -1,6 +1,6 @@
 # 5. Testing Strategy
 
-**138 automatic tests** run on every push (GitHub Actions, about 10 s).
+**137 automatic tests** run on every push (GitHub Actions, about 10 s).
 
 ## What we test
 
