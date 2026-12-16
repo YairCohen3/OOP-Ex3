@@ -8,12 +8,16 @@ digraph dispatcher {
   iface [label="Dispatcher (interface)\nstart · on_request · on_state", fillcolor="#e3efff", color="#257de0"];
   ins [label="InsertionDispatcher"];
   near [label="NearestDispatcher"];
+  closest [label="ClosestCarDispatcher"];
+  rr [label="RoundRobinDispatcher"];
   remote [label="RemoteDispatcher"];
   esp [label="ESP32\nsame algorithm", fillcolor="#fff6e5", color="#f2a600"];
 
   simulator -> iface [arrowhead=normal, label="  uses"];
   iface -> ins [dir=back, arrowtail=empty];
   iface -> near [dir=back, arrowtail=empty];
+  iface -> closest [dir=back, arrowtail=empty];
+  iface -> rr [dir=back, arrowtail=empty];
   iface -> remote [dir=back, arrowtail=empty];
   remote -> esp [arrowhead=normal, style=dashed, label="  Wi-Fi / BLE / USB"];
 }

@@ -15,7 +15,7 @@
 | GUI and analysis | positions, doors, queues, metrics, one line per stop | `test_replay`, `test_metrics`, `test_stops`, `test_experiments` |
 | Board code | uses only what MicroPython supports | `test_micropython_compat` |
 | Link | messages, errors, a real TCP connection to a fake board | `test_transport` |
-| Hardware | the same simulation on the real ESP32 over USB, Wi-Fi and BLE → the same output (9/9) | `python -m esp32.tester` |
+| Hardware | the same simulation on the real ESP32 over USB, Wi-Fi and BLE, light and heavy traffic → the same output (17/17 runs) | `python -m esp32.tester` |
 
 ## How we write tests
 

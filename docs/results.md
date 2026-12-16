@@ -2,7 +2,7 @@
 
 **Our algorithm beat every other rule on average, in all 16 test conditions.** Against the two
 simple rules it won all 320 paired runs (13–77 % less total time). Against the strongest one,
-Nearest, it saved **13–16 % in the morning rush** at normal traffic, and 3–6 % elsewhere. On the
+Nearest, it saved **13–16 % in the morning rush** at normal traffic, and 2–9 % elsewhere. On the
 ESP32 it makes the same choices as on the PC, in under 0.25 s even in heavy traffic.
 
 ## The experiment
@@ -70,7 +70,7 @@ in one session) – see [why_wifi.md](why_wifi.md).
 1. **Looking at what each elevator is doing matters most.** The two rules that ignore it are
    13–77 % worse. Closest car is the worst: it keeps sending people to the elevator near the lobby
    even when it is busy.
-2. **Counting everyone's time adds another 3–16 %** over Nearest. The gain comes from sharing
+2. **Counting everyone's time adds another 2–16 %** over Nearest. The gain comes from sharing
    stops: in the morning many people go from the lobby to a few floors, so joining an existing stop
    costs almost nothing. With little to share (`down_peak`, `interfloor`) the gain is small.
 3. **When the building is overloaded, small differences disappear.** Two elevators handle about
