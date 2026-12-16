@@ -6,6 +6,11 @@ and we cannot change that answer later.
 
 **Goal:** get passengers to their floor as fast as possible, on average.
 
+**A note on words:** the assignment calls this the *overall waiting time* – from the call until
+reaching the destination. We call it the **total time**, and use *waiting* only for the part until
+the passenger is picked up. So when we minimize total time, we minimize the assignment's waiting
+time.
+
 ## What we know
 
 - **The building:** its floors and elevators. For each elevator: which floors it stops at, where it
@@ -39,7 +44,7 @@ and we cannot change that answer later.
 | $D_i$ | doors open at their destination (`DROPOFF`) |
 | waiting | $w_i = P_i - t_i$ |
 | riding | $u_i = D_i - P_i$ |
-| **total** | $T_i = D_i - t_i$ |
+| **total** (the assignment's "waiting time") | $T_i = D_i - t_i$ |
 
 **Goal** (the number of passengers is fixed, so this is the same as the smallest average):
 
