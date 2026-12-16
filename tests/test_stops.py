@@ -3,7 +3,7 @@ import json
 import pytest
 
 from algorithm.dispatcher import InsertionDispatcher
-from analysis.stops import stops_from_rows, write_stops
+from analysis.metrics import stops_from_rows, write_stops
 from contract.validator import CONTRACT_DIR
 from generator.request_generator import RequestGenerator
 from simulator.simulator import Simulator

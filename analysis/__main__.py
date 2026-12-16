@@ -6,8 +6,7 @@
 import argparse
 from pathlib import Path
 
-from analysis.metrics import Metrics
-from analysis.stops import stops_from_rows, write_stops
+from analysis.metrics import Metrics, stops_from_rows, write_stops
 from contract.csv_io import read_output
 
 

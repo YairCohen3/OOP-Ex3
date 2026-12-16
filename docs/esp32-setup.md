@@ -9,7 +9,7 @@ not found.
 ## 1. Install the tools
 
 ```powershell
-py -m pip install -r requirements-esp32.txt
+py -m pip install -r requirements.txt
 py -m mpremote connect list          # shows the board's port, e.g. COM3
 ```
 
@@ -37,16 +37,16 @@ This copies the files, sets the link and runs a quick test on the board. It must
 
 | Link | First | Then |
 |---|---|---|
-| Wi-Fi | join the network **ELEVATOR-ESP32** (password `elevator123`) | `py -m tester run --link wifi` |
-| USB | close other programs that use the port | `py -m tester run --link usb --port COM3` |
-| BLE | turn Bluetooth on (no pairing) | `py -m tester run --link ble` |
+| Wi-Fi | join the network **ELEVATOR-ESP32** (password `elevator123`) | `py -m esp32.tester run --link wifi` |
+| USB | close other programs that use the port | `py -m esp32.tester run --link usb --port COM3` |
+| BLE | turn Bluetooth on (no pairing) | `py -m esp32.tester run --link ble` |
 
 To check Wi-Fi: `Test-NetConnection 192.168.4.1 -Port 5000` must say `True`. While on the board's
 network the PC has no internet.
 
 Options: `--note "..."` saves a comment with the results; `--tag v2` keeps several versions of one
 link; `--pattern up_peak --rate 16 --duration 1800` sets the traffic (default: `lunch`, 10 calls a
-minute, 10 minutes). Then `py -m tester report` makes a table and `py -m tester plot` makes charts.
+minute, 10 minutes). Then `py -m esp32.tester report` makes a table and `py -m esp32.tester plot` makes charts.
 
 ## Files
 
@@ -56,8 +56,8 @@ minute, 10 minutes). Then `py -m tester report` makes a table and `py -m tester 
 | `esp32/device_links.py` | board | Wi-Fi, BLE and USB connections |
 | `esp32/main.py`, `esp32/settings.py` | board | starts at power-on; settings |
 | `esp32/upload.py` | PC | copies the code and tests it |
-| `simulator/links.py`, `simulator/remote_dispatcher.py` | PC | the PC side of each connection |
-| `tester/` | PC | measurements |
+| `esp32/tester.py` | PC | measurements |
+| `simulator/remote.py` | PC | the PC side of each connection |
 
 All measurements are saved in `results/transport/`: the passengers used, each message's times, the
 board and PC details, and the git version.

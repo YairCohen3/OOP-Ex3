@@ -13,7 +13,7 @@ ALGORITHM_DIR = ROOT / "algorithm"
 # algorithm/ may use only math; the device files may also use MicroPython's own modules.
 DEVICE_MODULES = {"json", "time", "sys", "network", "socket", "bluetooth", "micropython", "machine",
                   "settings", "device_links", "protocol", "esp32"}
-PC_ONLY = {"upload.py"}   # esp32/upload.py runs on the PC and is never copied to the board
+PC_ONLY = {"upload.py", "tester.py"}   # run on the PC and are never copied to the board
 FILES = sorted(ALGORITHM_DIR.glob("*.py")) + sorted(p for p in (ROOT / "esp32").glob("*.py")
                                                     if p.name not in PC_ONLY)
 

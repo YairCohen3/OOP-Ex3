@@ -20,7 +20,7 @@ ESP32 it makes the same choices as on the PC, in under 0.25 s even in heavy traf
 | Closest car (classic) | is the fewest floors away, whatever it is doing |
 | Round-robin (classic) | is next in turn |
 
-Run: `python -m experiments run`, then `analyze` and `plot`. Data:
+Run: `python -m analysis.experiments run`, then `analyze` and `plot`. Data:
 [runs.csv](../results/experiments/runs.csv); all tables: [summary.md](../results/experiments/summary.md).
 
 ## Average total time

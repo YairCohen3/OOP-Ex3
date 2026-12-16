@@ -1,8 +1,7 @@
 import pytest
 
 from contract.csv_io import read_output
-from simulator.event_log import EventLog
-from simulator.passenger import Passenger
+from simulator.simulator import EventLog, Passenger
 
 
 def r1():

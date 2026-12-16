@@ -1,7 +1,7 @@
 import pytest
 
-from experiments.analysis import compare, paired
-from experiments.runner import run_one
+from analysis.experiments import compare, paired
+from analysis.experiments import run_one
 
 
 def test_compare_paired_gain():

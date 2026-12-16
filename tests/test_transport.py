@@ -8,11 +8,10 @@ from algorithm.dispatcher import InsertionDispatcher
 from contract.validator import CONTRACT_DIR
 from esp32.protocol import DeviceServer
 from generator.request_generator import RequestGenerator
-from simulator.links import LoopbackLink, TcpLink
-from simulator.remote_dispatcher import RemoteDispatcher
+from simulator.remote import LoopbackLink, RemoteDispatcher, TcpLink
 from simulator.simulator import Simulator
-from tester.report import markdown
-from tester.runner import run_experiment
+from esp32.tester import markdown
+from esp32.tester import run_experiment
 
 
 @pytest.fixture

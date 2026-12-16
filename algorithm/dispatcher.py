@@ -113,3 +113,8 @@ class RoundRobinDispatcher(PlanBasedDispatcher):
         response = PlanBasedDispatcher.on_request(self, request)
         self.turn = (self.order.index(response["elevator_id"]) + 1) % len(self.order)
         return response
+
+
+# Names used on the command line (simulator, experiments).
+ALGORITHMS = {"insertion": InsertionDispatcher, "nearest": NearestDispatcher,
+              "closest": ClosestCarDispatcher, "round_robin": RoundRobinDispatcher}

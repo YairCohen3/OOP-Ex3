@@ -1,12 +1,61 @@
-"""Discrete-event building simulator (task 8)."""
+"""Discrete-event building simulator (task 8), with its passengers and output log."""
 import heapq
 import random
+from dataclasses import dataclass
+from typing import Optional
 
 from algorithm.elevator_spec import ElevatorSpec
+from contract.csv_io import write_output
 from contract.validator import validate_config, validate_requests, validate_response, validate_state
-from simulator.event_log import EventLog
-from simulator.passenger import Passenger
 from simulator.sim_elevator import SimElevator
+
+
+@dataclass
+class Passenger:
+    """One passenger during a run."""
+    request_id: str
+    time_s: float
+    src: int
+    dst: int
+    elevator_id: Optional[str] = None
+    pickup_time: Optional[float] = None
+    dropoff_time: Optional[float] = None
+
+    @property
+    def arrived(self):
+        return self.dropoff_time is not None
+
+    def total_time(self):
+        """DROPOFF − ASSIGN, the metric the algorithm minimizes."""
+        return self.dropoff_time - self.time_s
+
+    def as_request(self):
+        """The contract Request for this passenger."""
+        return {"request_id": self.request_id, "time_s": self.time_s, "src": self.src, "dst": self.dst}
+
+
+EVENTS = ("ASSIGN", "PICKUP", "DROPOFF")
+
+
+class EventLog:
+    """The ASSIGN / PICKUP / DROPOFF rows of output.csv (contract §12)."""
+
+    def __init__(self):
+        self.rows = []
+
+    def record(self, passenger, event, time_s, floor):
+        """Append one row. The simulator calls this in time order, so rows stay chronological."""
+        if event not in EVENTS:
+            raise ValueError("unknown event %r" % event)
+        self.rows.append({
+            "request_id": passenger.request_id, "time_s": time_s,
+            "src": passenger.src, "dst": passenger.dst,
+            "elevator_id": passenger.elevator_id, "event": event, "floor": floor,
+        })
+
+    def write_csv(self, path):
+        write_output(self.rows, path)
+
 
 # Events at the same time: elevator events first, so the dispatcher decides with the freshest state.
 PRIORITY = {"ARRIVE": 0, "DOORS_OPEN": 0, "DOORS_CLOSED": 0, "REQUEST": 1}

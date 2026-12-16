@@ -3,8 +3,8 @@ import argparse
 import json
 from pathlib import Path
 
-from experiments.runner import ALGORITHMS
-from analysis.stops import stops_from_rows, write_stops
+from algorithm.dispatcher import ALGORITHMS
+from analysis.metrics import stops_from_rows, write_stops
 from contract.csv_io import read_requests
 from simulator.simulator import Simulator
 

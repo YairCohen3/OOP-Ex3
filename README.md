@@ -48,8 +48,8 @@ Every command has `--help`.
 | `simulator/` | the building simulation |
 | `generator/` | creates passengers |
 | `gui/` | animated replay |
-| `analysis/`, `experiments/` | metrics and comparing algorithms |
-| `esp32/`, `tester/` | board code and link measurements |
+| `analysis/` | metrics, comparing algorithms, charts |
+| `esp32/` | board code, upload and link tester |
 | `contract/` | the class's file formats and their checks |
 | `docs/` | documents, images and diagram sources |
 | `results/` | experiment data |

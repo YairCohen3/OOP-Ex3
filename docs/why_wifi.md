@@ -86,7 +86,7 @@ Wi-Fi.
 See [esp32-setup.md](esp32-setup.md), then:
 
 ```powershell
-py -m tester run --link wifi      # or usb --port COM3 / ble / local
-py -m tester report
-py -m tester plot
+py -m esp32.tester run --link wifi      # or usb --port COM3 / ble / local
+py -m esp32.tester report
+py -m esp32.tester plot
 ```

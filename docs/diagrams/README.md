@@ -9,5 +9,5 @@ dot -Tpng -Gdpi=150 dispatcher.dot   -o ../images/dispatcher.png
 dot -Tpng -Gdpi=150 classes.dot      -o ../images/classes.png
 ```
 
-The charts (`transport_*.png`, `exp_*.png`) come from `python -m tester plot` and
-`python -m experiments plot`.
+The charts (`transport_*.png`, `exp_*.png`) come from `python -m esp32.tester plot` and
+`python -m analysis.experiments plot`.

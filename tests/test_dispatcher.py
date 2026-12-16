@@ -148,7 +148,7 @@ def test_closest_car_counts_floors_only(config):
 
 @pytest.mark.parametrize("name", ["round_robin", "closest"])
 def test_classic_baselines_give_valid_runs(config, name):
-    from experiments.runner import ALGORITHMS
+    from algorithm.dispatcher import ALGORITHMS
     from simulator.simulator import Simulator
     from generator.request_generator import RequestGenerator
     reqs = RequestGenerator(config).generate(600, 10, "lunch")
