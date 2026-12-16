@@ -1,5 +1,7 @@
 # Smart Elevator Allocation
 
+**Authors:** Yair Cohen, Yaari Meirovich
+
 Passengers type their destination before they get in, and the system tells them which elevator to
 take. This project has a passenger generator, a building simulator with an animated view, the
 algorithm that picks the elevator, and an ESP32 board that runs the same algorithm over Wi-Fi.
