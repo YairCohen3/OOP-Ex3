@@ -33,7 +33,8 @@ future.
 **Each elevator orders its own stops.** The contract's answer only names the elevator. Our
 elevators order their stops with the same code the dispatcher uses, so both agree on the route.
 The price: any dispatcher run in our simulator, even another group's, gets our stop order. So our
-comparisons test only *which elevator* is picked.
+comparisons test only *which elevator* is picked. The one exception is fair insertion: its elevators
+order their stops with the same penalty, so that comparison tests the route too.
 
 **An elevator reports when its doors close.** Moving and doors take a known time, so the
 dispatcher's guess can only go wrong at a stop (people get in faster or slower than average). A

@@ -154,3 +154,36 @@ def test_classic_baselines_give_valid_runs(config, name):
     reqs = RequestGenerator(config).generate(600, 10, "lunch")
     rows = Simulator(config, reqs, ALGORITHMS[name]()).run().rows
     assert len(rows) == 3 * len(reqs)
+
+
+# --- fairness penalty --------------------------------------------------------------------------------
+
+def test_fairness_zero_is_plain_insertion(config):
+    from algorithm.dispatcher import FairInsertionDispatcher
+    from generator.request_generator import RequestGenerator
+    from simulator.simulator import Simulator
+    reqs = RequestGenerator(config).generate(900, 10, "lunch")
+    plain = Simulator(config, reqs, InsertionDispatcher()).run().rows
+    assert Simulator(config, reqs, FairInsertionDispatcher(0.0)).run().rows == plain
+
+
+def test_elevators_route_with_the_dispatchers_fairness(config):
+    from algorithm.dispatcher import FairInsertionDispatcher
+    from simulator.simulator import Simulator
+    sim = Simulator(config, [req("R1", 0, 0, 5)], FairInsertionDispatcher(0.2))
+    assert all(e.plan.fairness == 0.2 for e in sim.elevators.values())
+    assert all(e.plan.fairness == 0.0 for e in Simulator(config, [req("R1", 0, 0, 5)],
+                                                         InsertionDispatcher()).elevators.values())
+
+
+def test_fairness_protects_the_slowest_passenger(config):
+    # One of the experiment's scenarios (down_peak, 8/min, seed 1): the slowest passenger gains a lot
+    from algorithm.dispatcher import FairInsertionDispatcher
+    from analysis.metrics import Metrics
+    from generator.request_generator import RequestGenerator
+    from simulator.simulator import Simulator
+    config["seed"] = 1
+    reqs = RequestGenerator(config, 1).generate(1800, 8, "down_peak")
+    plain = Metrics(Simulator(config, reqs, InsertionDispatcher()).run().rows).summary()
+    fair = Metrics(Simulator(config, reqs, FairInsertionDispatcher(0.01)).run().rows).summary()
+    assert fair["max_total"] < 0.9 * plain["max_total"]

@@ -1,12 +1,13 @@
 """Charts for the documents (needs matplotlib). Validated palette, fixed order.
 
     plot_experiments: docs/results.md   (python -m analysis.experiments plot)
+    plot_fairness:    docs/results.md   (same command, when fairness.csv exists)
     plot_transport:   docs/why_wifi.md  (python -m esp32.tester plot)
 """
 import csv
 from pathlib import Path
 
-from analysis.experiments import PATTERNS, RATES, compare, paired
+from analysis.experiments import LAMBDAS, PATTERNS, RATES, compare, paired
 from analysis.experiments import load as load_runs
 from esp32.tester import load as load_links
 
@@ -111,6 +112,56 @@ def plot_experiments(runs_file, img_dir):
     fig.savefig(img_dir / "exp_paired_gain.png")
     plt.close(fig)
     return [img_dir / "exp_load_curves.png", img_dir / "exp_paired_gain.png"]
+
+
+def plot_fairness(fair_file, img_dir):
+    """Trade-off of the lateness penalty: what the mean pays for each lambda, and what the slowest
+    passenger gains (paired by scenario, against lambda = 0)."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    rows = load_runs(fair_file)
+    by_key = {}
+    for r in rows:
+        by_key.setdefault((r["pattern"], r["rate"], r["seed"]), {})[r["algorithm"]] = r
+
+    def change(name, metric):                       # mean % change against lambda = 0
+        g = [(v[name][metric] - v["fair_0"][metric]) / v["fair_0"][metric] * 100 for v in by_key.values()]
+        return sum(g) / len(g)
+
+    xs, ys = [], []
+    for lam in LAMBDAS:
+        name = "fair_%g" % lam
+        xs.append(change(name, "mean_total"))
+        ys.append(-change(name, "max_total"))
+    fig, ax = plt.subplots(figsize=(7, 4.6), dpi=150)
+    color = ALG_COLORS["insertion"]
+    ax.plot(xs, ys, color=color, linewidth=2, marker="o", markersize=8,
+            markeredgecolor="white", markeredgewidth=2)
+    for i, (lam, x, y) in enumerate(zip(LAMBDAS, xs, ys)):
+        label = "λ = 0 (Insertion)" if lam == 0 else "λ = %g" % lam
+        if lam == 0:
+            offset, ha = (10, -4), "left"
+        elif i == 1:
+            offset, ha = (-10, 6), "right"                  # left of the steep rise
+        else:                                               # alternate above / below the flat part
+            offset, ha = ((0, 12) if i % 2 == 0 else (0, -20)), "center"
+        ax.annotate(label, (x, y), textcoords="offset points", xytext=offset, ha=ha,
+                    color=INK, fontsize=9)
+    ax.set_xlabel("Mean total time: worse by (%)", color=MUTED)
+    ax.set_ylabel("Slowest passenger: better by (%)", color=MUTED)
+    ax.set_xlim(-0.5, max(xs) + 2)
+    ax.set_ylim(-1.5, max(ys) + 4)
+    _style(ax)
+    fig.suptitle("Fairness penalty: what everyone pays vs. what the slowest passenger gains\n"
+                 "(mean over %d paired scenarios, against λ = 0)" % len(by_key),
+                 color=INK, fontsize=11, x=0.02, ha="left")
+    fig.tight_layout()
+    path = Path(img_dir) / "exp_fairness.png"
+    fig.savefig(path)
+    plt.close(fig)
+    return [path]
 
 
 # --- transport ------------------------------------------------------------------------------------

@@ -18,6 +18,7 @@ class Metrics:
     """Per-passenger times, with retried requests (R42.2, R42.3...) linked to the original call."""
 
     def __init__(self, rows):
+        self.rows = rows
         attempts = {}
         for r in rows:
             attempts.setdefault(r["request_id"], {})[r["event"]] = r
@@ -71,6 +72,38 @@ class Metrics:
             "unfinished": len(self.unfinished),
         }
 
+    def fairness(self):
+        """How unequal the trips are: standard deviation of the total time, the longest ride in the
+        car, and the share of passengers whose elevator moved away from their destination while
+        they were inside."""
+        total = self.totals()
+        n = len(total)
+        if n == 0:
+            return {"std_total": None, "max_ride": None, "away_share": None}
+        mean = sum(total) / n
+        floors = {}                                   # elevator -> [(time, floor)] of its stops
+        for r in self.rows:
+            if r["event"] in ("PICKUP", "DROPOFF"):
+                floors.setdefault(r["elevator_id"], set()).add((r["time_s"], r["floor"]))
+        floors = {e: sorted(v) for e, v in floors.items()}
+        events = {}
+        for r in self.rows:
+            if r["event"] in ("PICKUP", "DROPOFF"):
+                events.setdefault(r["request_id"], {})[r["event"]] = r
+        away = 0
+        for ev in events.values():
+            if "PICKUP" not in ev or "DROPOFF" not in ev:
+                continue
+            p, d = ev["PICKUP"], ev["DROPOFF"]
+            route = [f for t, f in floors[p["elevator_id"]] if p["time_s"] <= t <= d["time_s"]]
+            if any(abs(b - d["dst"]) > abs(a - d["dst"]) for a, b in zip(route, route[1:])):
+                away += 1
+        return {
+            "std_total": math.sqrt(sum((t - mean) ** 2 for t in total) / n),
+            "max_ride": max(p["dropoff"] - p["pickup"] for p in self.passengers.values()),
+            "away_share": away / len(events),
+        }
+
     @staticmethod
     def compare(runs):
         """runs: {name: Metrics}. Returns a text table, one row per run."""
@@ -87,8 +120,9 @@ class Metrics:
 
 
 # --- one line per stop (task 10) ------------------------------------------------------------------
-# output.csv has one line per passenger event. A stop is the group of PICKUP and DROPOFF lines of
-# one elevator on one floor, until that elevator moves to another floor.
+# output.csv has one line per passenger event. A stop is the group of PICKUP and DROPOFF lines with
+# the same elevator, floor and time (task 10). Someone who boards later through open or reopened
+# doors gets their own line, so no stop is listed before the call of a passenger in it.
 
 STOPS_HEADER = ["time_s", "elevator_id", "floor", "picked_up", "dropped_off"]
 
@@ -100,7 +134,7 @@ def stops_from_rows(rows):
     stops, current = [], {}                # current: elevator_id -> its open stop
     for r in events:
         stop = current.get(r["elevator_id"])
-        if stop is None or stop["floor"] != r["floor"]:
+        if stop is None or (stop["floor"], stop["time_s"]) != (r["floor"], r["time_s"]):
             stop = {"time_s": r["time_s"], "elevator_id": r["elevator_id"], "floor": r["floor"],
                     "picked_up": [], "dropped_off": []}
             current[r["elevator_id"]] = stop

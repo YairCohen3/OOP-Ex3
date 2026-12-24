@@ -62,12 +62,16 @@ PRIORITY = {"ARRIVE": 0, "DOORS_OPEN": 0, "DOORS_CLOSED": 0, "REQUEST": 1}
 
 
 class Simulator:
-    def __init__(self, config, requests, dispatcher):
+    def __init__(self, config, requests, dispatcher, fairness=None):
+        """fairness: lambda the elevators use to order their stops. None = the dispatcher's own
+        (so FairInsertionDispatcher's elevators route with the same cost it chooses with), else 0."""
         validate_config(config)
         validate_requests(config, requests)       # fail fast: check everything before running
         self.config = config
         self.dispatcher = dispatcher
         self.seed = config["seed"]
+        if fairness is None:
+            fairness = getattr(dispatcher, "fairness", 0.0)
         self.log = EventLog()
         self.now = 0.0
         self.events = []
@@ -75,7 +79,7 @@ class Simulator:
         self.elevators = {}
         for e in config["building"]["elevators"]:
             spec = ElevatorSpec.from_config(e)
-            self.elevators[spec.id] = SimElevator(spec)
+            self.elevators[spec.id] = SimElevator(spec, fairness)
         self.passengers = {}
         self.attempts = {}                       # original request_id -> number of attempts so far
         self.replaced = set()                    # request_ids that were replaced by a retry

@@ -7,12 +7,13 @@ digraph classes {
   Dispatcher [label="{«interface»\nDispatcher|start(config)\lon_request(request)\lon_state(state)\l}", fillcolor="#e3efff", color="#257de0"];
   PlanBased [label="{PlanBasedDispatcher|plans\l|on_request(request)\levaluate(plan, request)\l}"];
   Insertion [label="{InsertionDispatcher|evaluate(): added total time\l}"];
+  Fair [label="{FairInsertionDispatcher|fairness: lambda\l}"];
   Nearest [label="{NearestDispatcher|evaluate(): pickup time\l}"];
   Closest [label="{ClosestCarDispatcher|evaluate(): floors away\l}"];
   RoundRobin [label="{RoundRobinDispatcher|evaluate(): turns\l}"];
   Remote [label="{RemoteDispatcher|link\l}"];
-  Plan [label="{ElevatorPlan|anchor_floor, anchor_time, onboard\lstops\l|timeline(stops, now)\lcost(stops, now)\lbest_insertion(request)\lcommit(stops, now)\lapply_state(state)\l}"];
-  Stop [label="{Stop|floor, pickups, dropoffs, extra_s\l}"];
+  Plan [label="{ElevatorPlan|anchor_floor, anchor_time, onboard\lstops, fairness\l|timeline(stops, now)\lcost(stops, now)\lpenalty(stops, now)\lbest_insertion(request)\lcommit(stops, now)\lapply_state(state)\l}"];
+  Stop [label="{Stop|floor, pickups, dropoffs, extra_s, due\l}"];
   Spec [label="{ElevatorSpec|from_config(d)\lserves(src, dst)\ltravel_time(a, b)\ldwell_time(n)\lposition(a, b, t)\l}"];
   Simulator [label="{Simulator|run()\lschedule(time, kind, target)\ldraw_boarding(spec, passenger, action)\l}"];
   SimElevator [label="{SimElevator|plan, inside, state\l|assign(passenger)\lhandle(event)\lstate_report(now)\l}"];
@@ -22,6 +23,7 @@ digraph classes {
   PlanBased -> Dispatcher [arrowhead=empty, style=dashed];
   Remote -> Dispatcher [arrowhead=empty, style=dashed];
   Insertion -> PlanBased [arrowhead=empty];
+  Fair -> Insertion [arrowhead=empty];
   Nearest -> PlanBased [arrowhead=empty];
   Closest -> PlanBased [arrowhead=empty];
   RoundRobin -> PlanBased [arrowhead=empty];

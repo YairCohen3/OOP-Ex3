@@ -135,7 +135,7 @@ class TwoOptionPlan(ElevatorPlan):
         yield self.deltas[0], "first"
         yield self.deltas[1], "second"
 
-    def _build(self, recipe, rid, src, dst):
+    def _build(self, recipe, rid, src, dst, due):
         return [recipe]
 
 
@@ -147,3 +147,38 @@ def test_route_choice_ignores_differences_below_epsilon(specs):
     assert plan.best_insertion(req("R1", 0.0, 0, 15)) == (10.0, ["first"])
     plan = TwoOptionPlan(specs["E1"], [10.0, 10.0 - 2 * EPSILON])
     assert plan.best_insertion(req("R1", 0.0, 0, 15))[1] == ["second"]
+
+
+# --- fairness penalty --------------------------------------------------------------------------------
+
+def test_due_time_is_twice_the_direct_trip_plus_30_s(specs):
+    plan = idle_plan(specs["E1"])
+    direct = specs["E1"].travel_time(0, 15)
+    assert plan.due_time(req("R1", 10.0, 0, 15)) == pytest.approx(10.0 + 2 * direct + 30)
+
+
+def test_penalty_counts_only_seconds_late_squared(specs):
+    plan = idle_plan(specs["E1"])
+    stops = [Stop(15, dropoffs=["A", "B"], due={"A": 0.0, "B": 1000.0})]
+    t = plan.timeline(stops, 0.0)[0]
+    assert plan.penalty(stops, 0.0) == pytest.approx(t * t)      # A is t late, B is on time
+
+
+def test_chosen_drop_off_stop_records_the_due_time(specs):
+    plan = idle_plan(specs["E1"])
+    _, stops = plan.best_insertion(R1)
+    assert stops[-1].due == {"R1": pytest.approx(plan.due_time(R1))}
+    assert stops[-1].copy().due == stops[-1].due
+
+
+def test_penalty_changes_the_route_to_protect_a_late_passenger(specs):
+    # On board: X (to 1), Y and Z (to 3), and A (to 8), who is already 40 s late. B calls at 3,
+    # going to 6. Cheapest total: drop B at 6 on the way, A waits. With the penalty A goes first.
+    def plan(fairness):
+        return ElevatorPlan(specs["E1"], anchor_floor=0, anchor_time=100.0, onboard=4, fairness=fairness,
+                            stops=[Stop(1, dropoffs=["X"]), Stop(3, dropoffs=["Y", "Z"]),
+                                   Stop(8, dropoffs=["A"], due={"A": 60.0})])
+    b = req("B", 100.0, 3, 6)
+    floors = lambda option: [s.floor for s in option[1]]
+    assert floors(plan(0.0).best_insertion(b)) == [1, 3, 6, 8]
+    assert floors(plan(1.0).best_insertion(b)) == [1, 3, 8, 6]

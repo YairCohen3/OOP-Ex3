@@ -62,3 +62,18 @@ def test_empty_output_does_not_crash():
     s = Metrics([]).summary()
     assert s["passengers"] == 0 and s["mean_total"] is None
     assert "-" in Metrics.compare({"empty": Metrics([])})
+
+
+def test_fairness_metrics():
+    # R1 rides 0 -> 7 straight; R2 (0 -> 3) rides 0 -> 7 -> 3: the car moved away from floor 3
+    rows = (trip("R1", 0, 5, 20) + [row("R2", 0, "ASSIGN", 0, 3), row("R2", 5, "PICKUP", 0, 3),
+                                    row("R2", 30, "DROPOFF", 0, 3)])
+    f = Metrics(rows).fairness()
+    assert f["std_total"] == pytest.approx(5.0)          # totals 20 and 30
+    assert f["max_ride"] == pytest.approx(25)
+    assert f["away_share"] == pytest.approx(0.5)
+
+
+def test_fairness_metrics_when_nothing_arrived():
+    assert Metrics([row("R1", 0, "ASSIGN")]).fairness() == {"std_total": None, "max_ride": None,
+                                                           "away_share": None}

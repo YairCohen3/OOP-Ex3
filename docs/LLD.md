@@ -21,7 +21,8 @@ This code also runs on the ESP32, so it uses only basic Python (a test checks th
 
 ### `Stop` – one planned stop
 
-`Stop(floor: int, pickups: list = None, dropoffs: list = None, extra_s: float = 0)`
+`Stop(floor: int, pickups: list = None, dropoffs: list = None, extra_s: float = 0, due: dict = None)`
+– `due`: when each passenger getting off here should arrive (for the fairness penalty).
 
 | Method | Returns | Does |
 |---|---|---|
@@ -31,14 +32,16 @@ This code also runs on the ESP32, so it uses only basic Python (a test checks th
 
 ### `ElevatorPlan` – what the algorithm expects one elevator to do
 
-`ElevatorPlan(spec: ElevatorSpec, anchor_floor: int, anchor_time: float = 0, onboard: int = 0, stops: list = None)`
+`ElevatorPlan(spec: ElevatorSpec, anchor_floor: int, anchor_time: float = 0, onboard: int = 0, stops: list = None, fairness: float = 0)`
 
 | Method | Returns | Does |
 |---|---|---|
 | `start_time(now: float)` | `float` | when the plan starts; an idle car cannot leave in the past |
 | `timeline(stops: list, now: float)` | `list[float]` or `None` | when the doors open at each stop; `None` if the car would be too full |
 | `cost(stops: list, now: float)` | `float` or `None` | sum of (drop-off time − now) |
-| `best_insertion(request: dict)` | `(float, list[Stop])` or `None` | the cheapest way to add the passenger: the added time and the new stops. Does not change the plan |
+| `due_time(request: dict)` | `float` | when the passenger should arrive: call + 2 × direct trip + 30 s |
+| `penalty(stops: list, now: float)` | `float` or `None` | sum of (seconds late)² |
+| `best_insertion(request: dict)` | `(float, list[Stop])` or `None` | the cheapest way to add the passenger: the added time (+ fairness × added penalty) and the new stops. Does not change the plan |
 | `commit(stops: list, now: float)` | – | take the new stops |
 | `apply_state(state: dict)` | – | fix the plan from a real report |
 | `queue()` | `list[int]` | stop floors, as in the contract |
@@ -57,6 +60,7 @@ routes less than 1 ms apart (`EPSILON`) count as equal, and the first one found 
 | `Dispatcher.on_state(state: dict)` | – | gets an elevator report (interface) |
 | `PlanBasedDispatcher.evaluate(plan, request)` | `(float, list[Stop])` or `None` | the cost of giving the passenger to one elevator; each subclass defines it |
 | `InsertionDispatcher.evaluate` | | added total time of everyone (ours) |
+| `FairInsertionDispatcher(fairness: float = 0.01)` | | the same, plus fairness × added lateness penalty |
 | `NearestDispatcher.evaluate` | | when the new passenger is picked up |
 | `ClosestCarDispatcher.evaluate` | | floors from the elevator's next stop to the caller |
 | `RoundRobinDispatcher.evaluate` | | how far the elevator is from its turn |
@@ -68,11 +72,11 @@ if it is cheaper by more than 1 ms, so the PC and the ESP32 (less precise number
 
 | Class / method | Returns | Does |
 |---|---|---|
-| `Simulator(config: dict, requests: list, dispatcher: Dispatcher)` | | checks the input, creates the elevators |
+| `Simulator(config: dict, requests: list, dispatcher: Dispatcher, fairness: float = None)` | | checks the input, creates the elevators; they order their stops with `fairness` (default: the dispatcher's, else 0) |
 | `Simulator.run()` | `EventLog` | runs until everyone arrives |
 | `Simulator.schedule(time: float, kind: str, target, token: int = None)` | – | adds a future event |
 | `Simulator.draw_boarding(spec, passenger, action: str)` | `float` s | how long one person takes to get in (`"in"`) or out (`"out"`) |
-| `SimElevator(spec)` . `assign(passenger, sim)` | – | adds a passenger and orders the stops |
+| `SimElevator(spec, fairness: float = 0)` . `assign(passenger, sim)` | – | adds a passenger and orders the stops |
 | `SimElevator.handle(kind: str, sim)` | – | reacts to `ARRIVE`, `DOORS_OPEN`, `DOORS_CLOSED` |
 | `SimElevator.state_report(now: float)` | `dict` ElevatorState | the report sent when doors close |
 | `Passenger(request_id, time_s, src, dst)` . `total_time()` | `float` | drop-off − call |
@@ -107,6 +111,7 @@ time_s,elevator_id,floor,picked_up,dropped_off
 | `validate_config`, `validate_requests`, `validate_response`, `validate_state` | – (raises `ContractError`) | contract checks, including unique ids |
 | `RequestGenerator(config, seed=None)` . `generate(duration_s, rate_per_min, pattern)` | `list[dict]` | random passengers |
 | `Metrics(rows)` . `summary()` | `dict` | average, slowest 5 % and slowest total time; waiting time |
+| `Metrics.fairness()` | `dict` | standard deviation of the total time, longest ride, share of passengers who moved away from their floor |
 | `stops_from_rows(rows)` | `list[dict]` | one entry per stop |
 | `Replay(config, rows)` . `elevator_at(eid, t)` | `(position, doors_open, inside)` | what the GUI draws at time t (also `waiting_at`, `queue_at`, `active_requests`) |
 | `DeviceServer.handle_line(line: str)` | `str` | the board's answer to one message |

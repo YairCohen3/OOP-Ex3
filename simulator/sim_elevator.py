@@ -10,11 +10,12 @@ class SimElevator:
     Stop order: the elevator routes its own stops with the same insertion routine as the algorithm
     (`ElevatorPlan`), corrected at every stop with its real times. The dispatcher only chooses the
     elevator (contract §10); the elevator decides the order of its stops and reports it (§8).
+    With `fairness` > 0 the elevator also weighs the lateness penalty when ordering its stops.
     """
 
-    def __init__(self, spec):
+    def __init__(self, spec, fairness=0.0):
         self.spec = spec
-        self.plan = ElevatorPlan(spec, anchor_floor=spec.initial_floor)
+        self.plan = ElevatorPlan(spec, anchor_floor=spec.initial_floor, fairness=fairness)
         self.state = IDLE
         self.floor = spec.initial_floor
         self.inside = []          # Passengers on board

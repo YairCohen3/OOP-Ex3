@@ -23,6 +23,19 @@ The elevators order their stops with the same code, so the plan is the route the
 - **Closest car** (classic) – the elevator whose next stop is the fewest floors away.
 - **Round-robin** (classic) – elevators take turns.
 
+## Option: protecting the slowest passenger
+
+Lowering the total can make one person wait very long: an extra stop for them is cheap if it saves
+time for several others. **Fair insertion** (`FairInsertionDispatcher`) adds a penalty to the cost:
+
+- Each passenger has a **due time**: when they call, plus twice their direct trip, plus 30 s.
+- Arriving before it costs nothing extra. Every second after it costs more and more (squared), so
+  a little late barely counts, and very late is very expensive.
+- The weight λ decides how much this matters against the total. λ = 0 is plain Insertion.
+
+The elevators order their stops with the same cost, so the penalty changes the route too. We use
+λ = 0.01, the best trade-off in our experiment ([results.md](results.md)).
+
 ## Formulas
 
 Added time of option $P$ for a passenger who calls at time $t$:
@@ -43,6 +56,14 @@ $$\Delta = \text{shift}_{\text{pickup}} \cdot N_{\ge p} + \text{shift}_{\text{dr
 $N_{\ge p}$ = people who get off after the pickup point, $N_{> d}$ = after the drop-off point.
 The work grows with $n^2$ instead of $n^3$: 9–37× faster in our tests, with exactly the same choices
 (a test compares it with the slow way).
+
+**Fair insertion.** Passenger $i$ called at $t_i$ and is due at $u_i$; their predicted drop-off is $D_i$:
+
+$$u_i = t_i + 2\,\text{direct}_i + 30, \qquad \text{cost}_\lambda = \sum (D_i - t) + \lambda \sum \max(0,\ D_i - u_i)^2$$
+
+$\Delta$ is computed the same way, with $\text{cost}_\lambda$. Each option moves the planned stops by
+known shifts, so only the passengers who could become late are checked: those due less than the
+largest possible shift after their predicted drop-off.
 
 ## Example
 

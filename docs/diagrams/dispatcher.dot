@@ -7,6 +7,7 @@ digraph dispatcher {
   simulator [label="Simulator"];
   iface [label="Dispatcher (interface)\nstart · on_request · on_state", fillcolor="#e3efff", color="#257de0"];
   ins [label="InsertionDispatcher"];
+  fair [label="FairInsertionDispatcher"];
   near [label="NearestDispatcher"];
   closest [label="ClosestCarDispatcher"];
   rr [label="RoundRobinDispatcher"];
@@ -15,6 +16,7 @@ digraph dispatcher {
 
   simulator -> iface [arrowhead=normal, label="  uses"];
   iface -> ins [dir=back, arrowtail=empty];
+  ins -> fair [dir=back, arrowtail=empty];
   iface -> near [dir=back, arrowtail=empty];
   iface -> closest [dir=back, arrowtail=empty];
   iface -> rr [dir=back, arrowtail=empty];

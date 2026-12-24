@@ -27,13 +27,16 @@ class Dispatcher:
 class PlanBasedDispatcher(Dispatcher):
     """Shared base: keeps one ElevatorPlan per elevator and chooses among them."""
 
+    fairness = 0.0   # lambda of the lateness penalty in the plans (only FairInsertionDispatcher sets it)
+
     def start(self, config):
         self.order = []  # elevator ids in config order (used for tie-breaking)
         self.plans = {}
         for e in config["building"]["elevators"]:
             spec = ElevatorSpec.from_config(e)
             self.order.append(spec.id)
-            self.plans[spec.id] = ElevatorPlan(spec, anchor_floor=spec.initial_floor)
+            self.plans[spec.id] = ElevatorPlan(spec, anchor_floor=spec.initial_floor,
+                                               fairness=self.fairness)
 
     def on_state(self, state):
         self.plans[state["elevator_id"]].apply_state(state)
@@ -62,6 +65,14 @@ class InsertionDispatcher(PlanBasedDispatcher):
 
     def evaluate(self, plan, request):
         return plan.best_insertion(request)
+
+
+class FairInsertionDispatcher(InsertionDispatcher):
+    """Insertion with a penalty for passengers who would arrive much later than they should:
+    cost = added total time + fairness x added (seconds late)^2 (docs/allocation-method.md)."""
+
+    def __init__(self, fairness=0.01):   # 0.01: best trade-off in our experiment (docs/results.md)
+        self.fairness = fairness
 
 
 class NearestDispatcher(PlanBasedDispatcher):
@@ -116,5 +127,6 @@ class RoundRobinDispatcher(PlanBasedDispatcher):
 
 
 # Names used on the command line (simulator, experiments).
-ALGORITHMS = {"insertion": InsertionDispatcher, "nearest": NearestDispatcher,
+ALGORITHMS = {"insertion": InsertionDispatcher, "fair": FairInsertionDispatcher,
+              "nearest": NearestDispatcher,
               "closest": ClosestCarDispatcher, "round_robin": RoundRobinDispatcher}

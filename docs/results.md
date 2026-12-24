@@ -2,7 +2,8 @@
 
 **Our algorithm beat every other rule on average, in all 16 test conditions.** Against the two
 simple rules it won all 320 paired runs (13–77 % less total time). Against the strongest one,
-Nearest, it saved **13–16 % in the morning rush** at normal traffic, and 2–9 % elsewhere. On the
+Nearest, it saved **13–16 % in the morning rush** at normal traffic, and 2–9 % elsewhere. A small
+fairness penalty makes the slowest passenger **14 % faster** for 3 % more average time. On the
 ESP32 it makes the same choices as on the PC, in under 0.25 s even in heavy traffic.
 
 ## The experiment
@@ -50,6 +51,38 @@ Compared with Nearest:
 - **The single slowest passenger** does better in 12 conditions and worse in 4 (never clearly
   worse). Lowering the total does not protect the worst case.
 
+## Protecting the slowest passenger
+
+Lowering the total can hurt one person a lot. In one run a passenger going from floor 1 to 17
+(about 23 s direct) rode for 221 s, because every extra stop on the way saved time for others.
+So we added a penalty for arriving much later than "due" (see the allocation method), with weight
+λ, and ran Insertion with λ = 0, 0.01, 0.03, 0.1 and 0.3 on the same 160 scenarios (800 runs,
+`python -m analysis.experiments fairness`).
+
+![Fairness trade-off](images/exp_fairness.png)
+
+Change against λ = 0, paired by scenario:
+
+| λ | Average total | Slowest passenger | Standard deviation | Slowest 5 % |
+|---|---|---|---|---|
+| 0.01 | 3.1 % worse | **14.4 % better** | 6.5 % better | 1.4 % better |
+| 0.03 | 5.3 % worse | 16.4 % better | 6.3 % better | 0.2 % better |
+| 0.1 | 6.8 % worse | 16.3 % better | 6.0 % better | 0.8 % worse |
+| 0.3 | 7.3 % worse | 15.8 % better | 6.4 % better | 0.9 % worse |
+
+- **λ = 0.01 is the best deal:** most of the gain for the smallest price. Higher λ costs more and
+  gains almost nothing.
+- **The gain is biggest where some people waited very long:** `down_peak` at 8/min, the slowest
+  passenger 40 % faster, in 10 of 10 seeds.
+- **It still beats Nearest** on the same scenarios: 3.7 % lower average (108 of 160), and a 19 %
+  faster slowest passenger (136 of 160).
+- **It does not stop back-and-forth trips.** With λ = 0, 25 % of passengers ride away from their
+  floor for part of the trip; with λ = 0.01, 27 %. The penalty gets late passengers out first, even
+  if others ride past their floor. Avoiding that needs a direction rule, which costs more time: a
+  classmate's simulator, which never moves against a rider, gave the same elevator choices on our
+  251 requests but an 11 % higher total time.
+- All tables (per pattern and load, with 95 % confidence): [summary.md](../results/experiments/summary.md).
+
 ## On the ESP32
 
 The same algorithm on the board, over Wi-Fi. Time the board needed to answer one call:
@@ -75,7 +108,8 @@ in one session) – see [why_wifi.md](why_wifi.md).
    costs almost nothing. With little to share (`down_peak`, `interfloor`) the gain is small.
 3. **When the building is overloaded, small differences disappear.** Two elevators handle about
    8–12 calls per minute here.
-4. **Most passengers gain**, but protecting the slowest one needs an extra rule.
+4. **Most passengers gain**, but protecting the slowest one needs an extra rule. A small penalty
+   (λ = 0.01) does it: the slowest passenger 14 % faster, the average 3 % slower.
 5. **Predictions:** exact with fixed boarding times (tested); with random ones the predicted door
    closing is off by 0.27 s on average (3.1 s at most), and every elevator report fixes it.
 6. **No elevator arrived full** in our runs, because the elevators plan with the same capacity rule.
@@ -85,5 +119,5 @@ in one session) – see [why_wifi.md](why_wifi.md).
 ## Next steps
 
 - Test more elevators and other buildings.
-- Add a penalty for very long waits; send idle elevators back to the lobby in the morning.
+- Combine the penalty with a direction rule; send idle elevators back to the lobby in the morning.
 - Raise the contract gaps with the class (see the low-level design).

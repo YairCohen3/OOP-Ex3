@@ -1,6 +1,7 @@
 """The original, straightforward insertion search, kept as a reference for tests.
 
-It copies the plan for every option and recomputes the whole timeline (O(n^3) per elevator).
+It copies the plan for every option and recomputes the whole timeline and penalty (O(n^3) per
+elevator).
 ElevatorPlan.best_insertion must return the same answer, faster.
 """
 from algorithm.elevator_plan import EPSILON
@@ -12,17 +13,26 @@ def reference_best_insertion(plan, request):
     src, dst = request["src"], request["dst"]
     if not plan.spec.serves(src, dst):
         return None
-    base = plan.cost(plan.stops, now)
+    due = plan.due_time(request)
+    base = full_cost(plan, plan.stops, now)
     best = None
     for stops, p in pickup_options(plan, rid, src, now):
-        for candidate in dropoff_options(stops, p, rid, dst):
-            c = plan.cost(candidate, now)
+        for candidate in dropoff_options(stops, p, rid, dst, due):
+            c = full_cost(plan, candidate, now)
             if c is None:
                 continue
             delta = c - base
             if best is None or delta < best[0] - EPSILON:
                 best = (delta, candidate)
     return best
+
+
+def full_cost(plan, stops, now):
+    """Total time, plus fairness x lateness penalty, computed from scratch."""
+    c = plan.cost(stops, now)
+    if c is None or plan.fairness <= 0:
+        return c
+    return c + plan.fairness * plan.penalty(stops, now)
 
 
 def copy_stops(stops):
@@ -48,13 +58,14 @@ def pickup_options(plan, rid, floor, now):
             yield stops, k
 
 
-def dropoff_options(stops, p, rid, floor):
+def dropoff_options(stops, p, rid, floor, due):
     for j in range(p + 1, len(stops) + 1):
         candidate = copy_stops(stops)
-        candidate.insert(j, Stop(floor, dropoffs=[rid]))
+        candidate.insert(j, Stop(floor, dropoffs=[rid], due={rid: due}))
         yield candidate
     for k in range(p + 1, len(stops)):
         if stops[k].floor == floor:
             candidate = copy_stops(stops)
             candidate[k].dropoffs.append(rid)
+            candidate[k].due[rid] = due
             yield candidate

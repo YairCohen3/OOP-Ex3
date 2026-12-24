@@ -8,7 +8,8 @@ algorithm that picks the elevator, and an ESP32 board that runs the same algorit
 
 **In short:** each new passenger gets the elevator where they add the least to everyone's total
 trip time. In 640 simulations this beat every other rule we tried: 13–77 % faster than simple
-rules, and 13–16 % faster than "the elevator that picks you up first" in the morning rush. On the
+rules, and 13–16 % faster than "the elevator that picks you up first" in the morning rush. An
+optional fairness penalty makes the slowest passenger 14 % faster for 3 % more average time. On the
 ESP32 it makes the same choices as on the PC, in under 0.25 s.
 
 ![GUI](docs/images/gui.png)
@@ -35,6 +36,7 @@ Python 3.10 or newer.
 pip install -r requirements.txt
 python -m generator --config contract/example.config.json --out requests.csv --pattern up_peak
 python -m simulator --config contract/example.config.json --requests requests.csv --out output.csv   # also writes output_stops.csv
+python -m simulator ... --algorithm fair            # with the fairness penalty (also nearest, closest, round_robin)
 python -m analysis output.csv                       # metrics
 python -m gui --config contract/example.config.json --output output.csv
 pytest
@@ -55,7 +57,7 @@ Every command has `--help`.
 | `contract/` | the class's file formats and their checks |
 | `docs/` | documents, images and diagram sources |
 | `results/` | experiment data |
-| `tests/` | 137 automatic tests |
+| `tests/` | 150 automatic tests |
 
 **Reading the GUI:** green = doors open, light green = stopping, blue = moving, grey = idle. The
 number is how many people are inside; under each name are its next stops. Red dots = people

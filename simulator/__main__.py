@@ -3,11 +3,10 @@ import argparse
 import json
 from pathlib import Path
 
-from algorithm.dispatcher import ALGORITHMS
+from algorithm.dispatcher import ALGORITHMS, FairInsertionDispatcher
 from analysis.metrics import stops_from_rows, write_stops
 from contract.csv_io import read_requests
 from simulator.simulator import Simulator
-
 
 
 def main():
@@ -16,11 +15,16 @@ def main():
     p.add_argument("--requests", required=True, help="input requests.csv")
     p.add_argument("--out", required=True, help="output output.csv")
     p.add_argument("--algorithm", choices=sorted(ALGORITHMS), default="insertion")
+    p.add_argument("--fairness", type=float, help="lambda for --algorithm fair (default 0.01)")
     args = p.parse_args()
 
     with open(args.config, encoding="utf-8") as f:
         config = json.load(f)
-    log = Simulator(config, read_requests(args.requests), ALGORITHMS[args.algorithm]()).run()
+    if args.algorithm == "fair" and args.fairness is not None:
+        dispatcher = FairInsertionDispatcher(args.fairness)
+    else:
+        dispatcher = ALGORITHMS[args.algorithm]()
+    log = Simulator(config, read_requests(args.requests), dispatcher).run()
     log.write_csv(args.out)
     stops_path = Path(args.out).with_name(Path(args.out).stem + "_stops.csv")
     write_stops(stops_from_rows(log.rows), stops_path)   # one line per elevator stop (task 10)

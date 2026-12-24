@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from algorithm.dispatcher import InsertionDispatcher
+from algorithm.dispatcher import FairInsertionDispatcher, InsertionDispatcher
 from contract.validator import CONTRACT_DIR
 from generator.request_generator import RequestGenerator
 from simulator.simulator import Simulator
@@ -15,11 +15,12 @@ def same(stops_a, stops_b):
     return key(stops_a) == key(stops_b)
 
 
-class ComparingDispatcher(InsertionDispatcher):
-    """Before every decision, asks every elevator both ways and records any difference."""
+class ComparingDispatcher(FairInsertionDispatcher):
+    """Before every decision, asks every elevator both ways and records any difference.
+    fairness 0 = plain Insertion."""
 
     def start(self, config):
-        InsertionDispatcher.start(self, config)
+        FairInsertionDispatcher.start(self, config)
         self.checked, self.differences = 0, []
 
     def on_request(self, request):
@@ -30,7 +31,7 @@ class ComparingDispatcher(InsertionDispatcher):
                 self.differences.append((request["request_id"], "feasibility"))
             elif fast is not None and (abs(fast[0] - ref[0]) > 1e-6 or not same(fast[1], ref[1])):
                 self.differences.append((request["request_id"], fast[0], ref[0]))
-        return InsertionDispatcher.on_request(self, request)
+        return FairInsertionDispatcher.on_request(self, request)
 
 
 @pytest.fixture
@@ -47,7 +48,17 @@ def test_fast_search_equals_reference(config, pattern, rate, capacity):
     if capacity:
         for e in config["building"]["elevators"]:
             e["max_persons"] = capacity
-    d = ComparingDispatcher()
+    d = ComparingDispatcher(0.0)
+    Simulator(config, RequestGenerator(config).generate(900, rate, pattern), d).run()
+    assert d.checked > 100
+    assert d.differences == []
+
+
+@pytest.mark.parametrize("pattern,rate,fairness", [
+    ("up_peak", 12, 0.03), ("lunch", 12, 0.03), ("interfloor", 10, 0.3), ("down_peak", 12, 1.0),
+])
+def test_fast_search_with_fairness_equals_reference(config, pattern, rate, fairness):
+    d = ComparingDispatcher(fairness)
     Simulator(config, RequestGenerator(config).generate(900, rate, pattern), d).run()
     assert d.checked > 100
     assert d.differences == []

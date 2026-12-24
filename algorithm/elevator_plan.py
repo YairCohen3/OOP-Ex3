@@ -3,6 +3,11 @@ from algorithm.stop import Stop
 
 EPSILON = 0.001  # seconds. Two costs closer than this are a tie; the first option found wins.
 
+# Fairness: a passenger "should" arrive within ALLOW_FACTOR x their direct trip + ALLOW_S seconds
+# of calling. With fairness > 0 every second beyond that costs fairness x (seconds late)^2.
+ALLOW_FACTOR = 2.0
+ALLOW_S = 30.0
+
 
 class ElevatorPlan:
     """What the algorithm believes an elevator will do.
@@ -14,14 +19,23 @@ class ElevatorPlan:
     - If `stops` is not empty, the elevator is already committed to `stops[0]`: a new stop may not be
       inserted before it (but passengers may be merged into it).
     - If `stops` is empty the elevator is idle, so it can leave no earlier than the current time.
+
+    `fairness` (lambda) adds a penalty for passengers who arrive much later than they should
+    (see `due_time`). 0 = minimize the total time only.
     """
 
-    def __init__(self, spec, anchor_floor, anchor_time=0.0, onboard=0, stops=None):
+    def __init__(self, spec, anchor_floor, anchor_time=0.0, onboard=0, stops=None, fairness=0.0):
         self.spec = spec
         self.anchor_floor = anchor_floor
         self.anchor_time = anchor_time
         self.onboard = onboard
         self.stops = stops if stops is not None else []
+        self.fairness = fairness
+        lo, hi = min(spec.floors), max(spec.floors)
+        # The most one new passenger can delay any stop: two detours across the whole building,
+        # two full stops, and doors reopening. Stops with more slack than this cannot be late.
+        self.max_shift = 2 * (2 * spec.travel_time(lo, hi) + spec.door_open + spec.board_mean
+                              + spec.door_close) + spec.door_open + spec.door_close
 
     def start_time(self, now):
         """When the plan starts: an idle elevator cannot leave in the past."""
@@ -46,6 +60,24 @@ class ElevatorPlan:
             floor = stop.floor
         return times
 
+    def due_time(self, request):
+        """When the passenger should arrive: call + ALLOW_FACTOR x direct trip + ALLOW_S."""
+        direct = self.spec.travel_time(request["src"], request["dst"])
+        return request["time_s"] + ALLOW_FACTOR * direct + ALLOW_S
+
+    def penalty(self, stops, now):
+        """Sum over passengers in `stops` of (seconds later than their due time)^2; None if infeasible."""
+        times = self.timeline(stops, now)
+        if times is None:
+            return None
+        total = 0.0
+        for t, stop in zip(times, stops):
+            for rid in stop.dropoffs:
+                late = t - stop.due.get(rid, t)
+                if late > 0:
+                    total += late * late
+        return total
+
     def cost(self, stops, now):
         """Sum over all passengers in `stops` of (predicted drop-off time - now); None if infeasible.
 
@@ -63,8 +95,9 @@ class ElevatorPlan:
     def best_insertion(self, request):
         """Cheapest feasible way to add `request` to this plan.
 
-        Returns (delta, new_stops), where delta is the increase in the total time of all passengers,
-        or None if the elevator does not serve both floors. Never modifies the plan.
+        Returns (delta, new_stops), where delta is the increase in the total time of all passengers
+        (plus fairness x the increase in the lateness penalty), or None if the elevator does not
+        serve both floors. Never modifies the plan.
 
         Fast version (O(n^2) per elevator, no copies): inserting a stop delays every later stop by
         the same amount (its "shift"), so the base schedule is computed once and each option costs
@@ -74,13 +107,16 @@ class ElevatorPlan:
         src, dst = request["src"], request["dst"]
         if not self.spec.serves(src, dst):
             return None
+        sched = self._schedule(now)
+        due = self.due_time(request)
+        sched["new_due"] = due
         best = None
-        for option in self._options(self._schedule(now), src, dst, now):
+        for option in self._options(sched, src, dst, now):
             if best is None or option[0] < best[0] - EPSILON:   # ties within 1 ms: keep the first
                 best = option
         if best is None:
             return None
-        return best[0], self._build(best[1], rid, src, dst)
+        return best[0], self._build(best[1], rid, src, dst, due)
 
     def commit(self, stops, now):
         """Adopt `stops` as the plan (the dispatcher chose this elevator)."""
@@ -139,7 +175,32 @@ class ElevatorPlan:
         for k in range(len(self.stops) - 1, -1, -1):
             drops[k] = drops[k + 1] + len(self.stops[k].dropoffs)
         sched["drops"] = drops
+        if self.fairness > 0:
+            # Only stops that could become late matter: due time within max_shift of their time.
+            sched["due"] = [[s.due[r] for r in s.dropoffs if r in s.due] for s in self.stops]
+            sched["risky"] = [k for k in range(len(self.stops)) if sched["due"][k]
+                              and sched["open"][k] + self.max_shift > min(sched["due"][k])]
+            sched["base_pen"] = self._penalty(sched, 0, 0.0, 0, 0.0)
         return sched
+
+    def _penalty(self, sched, after, s1, mid, s2):
+        """Lateness penalty of the planned passengers when stops [after, mid) are delayed by s1 and
+        stops from mid on by s2."""
+        total = 0.0
+        for k in sched["risky"]:
+            t = sched["open"][k] + (0.0 if k < after else s1 if k < mid else s2)
+            for due in sched["due"][k]:
+                if t > due:
+                    total += (t - due) * (t - due)
+        return total
+
+    def _fair(self, sched, after, s1, mid, s2, open_d):
+        """fairness x (increase in the lateness penalty) for one option."""
+        if self.fairness <= 0:
+            return 0.0
+        late = open_d - sched["new_due"]
+        new = late * late if late > 0 else 0.0
+        return self.fairness * (self._penalty(sched, after, s1, mid, s2) + new - sched["base_pen"])
 
     def _before(self, sched, i):
         """(departure time, floor, load) just before original stop i."""
@@ -207,14 +268,17 @@ class ElevatorPlan:
             open_d = dep + tr(floor, dst) + spec.door_open
             shift_d = self._shift(sched, dep, floor, dst, nxt, open_d + spec.board_mean + spec.door_close)
             # the original stop nxt is already delayed by shift_p; shift_d is the extra delay
-            yield base + shift_d * sched["drops"][nxt] + (open_d - now), (pickup, ("new", nxt))
+            fair = self._fair(sched, after, shift_p, nxt, shift_p + shift_d, open_d)
+            yield base + shift_d * sched["drops"][nxt] + (open_d - now) + fair, (pickup, ("new", nxt))
         for m in range(after, min(full + 1, n)):          # join an original stop on the dst floor
             if sched["floor"][m] == dst:
                 open_d = sched["open"][m] + shift_p
-                yield base + spec.board_mean * sched["drops"][m + 1] + (open_d - now), (pickup, ("join", m))
+                fair = self._fair(sched, after, shift_p, m + 1, shift_p + spec.board_mean, open_d)
+                yield (base + spec.board_mean * sched["drops"][m + 1] + (open_d - now) + fair,
+                       (pickup, ("join", m)))
 
-    def _build(self, recipe, rid, src, dst):
-        """The new stop list for the chosen option."""
+    def _build(self, recipe, rid, src, dst, due):
+        """The new stop list for the chosen option; `due` is recorded at the drop-off stop."""
         (p_kind, p_i, extra), (d_kind, d_i) = recipe
         stops = [s.copy() for s in self.stops]
         if p_kind == "join":
@@ -228,4 +292,5 @@ class ElevatorPlan:
             stops[d_i + offset].dropoffs.append(rid)
         else:
             stops.insert(d_i + offset, Stop(dst, dropoffs=[rid]))
+        stops[d_i + offset].due[rid] = due
         return stops
