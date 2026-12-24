@@ -59,7 +59,7 @@ algorithm: `fair`, `nearest`, `closest` or `round_robin`. Every command has `--h
 | `contract/` | the class file formats and their checks |
 | `docs/` | documents, images and diagram sources |
 | `results/` | experiment data |
-| `tests/` | 150 automatic tests |
+| `tests/` | 199 automatic tests |
 
 ## Reading the GUI
 

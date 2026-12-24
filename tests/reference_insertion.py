@@ -24,7 +24,9 @@ def reference_best_insertion(plan, request):
             delta = c - base
             if best is None or delta < best[0] - EPSILON:
                 best = (delta, candidate)
-    return best
+    if best is None:
+        return None
+    return best[0], plan._get_off_early(best[1])      # the same last step as the fast search
 
 
 def full_cost(plan, stops, now):

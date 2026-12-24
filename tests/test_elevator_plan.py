@@ -182,3 +182,31 @@ def test_penalty_changes_the_route_to_protect_a_late_passenger(specs):
     floors = lambda option: [s.floor for s in option[1]]
     assert floors(plan(0.0).best_insertion(b)) == [1, 3, 6, 8]
     assert floors(plan(1.0).best_insertion(b)) == [1, 3, 8, 6]
+
+
+# --- riders get off at the first stop on their floor --------------------------------------------------
+
+def floors_and_drops(stops):
+    return [(s.floor, s.pickups, s.dropoffs) for s in stops]
+
+
+def test_rider_gets_off_at_an_earlier_stop_on_their_floor():
+    # A is inside and going to 4. A new stop at 4 (for B) comes first: A gets off there, and the
+    # later stop at 4, now empty, is removed. This was a real bug: a rider stayed in and rode on.
+    stops = [Stop(8, dropoffs=["X"]), Stop(4, pickups=["B"]), Stop(15, dropoffs=["B"]),
+             Stop(4, dropoffs=["A"], due={"A": 99.0})]
+    out = ElevatorPlan._get_off_early(stops)
+    assert floors_and_drops(out) == [(8, [], ["X"]), (4, ["B"], ["A"]), (15, [], ["B"])]
+    assert out[1].due == {"A": 99.0}
+
+
+def test_rider_picked_up_later_does_not_move_back():
+    stops = [Stop(8), Stop(4, pickups=["B"]), Stop(6, pickups=["C"]), Stop(4, dropoffs=["B", "C"])]
+    out = ElevatorPlan._get_off_early(stops)
+    assert floors_and_drops(out)[-1] == (4, [], ["B", "C"])
+
+
+def test_stop_zero_is_never_changed():
+    # the elevator may already be at stop 0 with its doors open
+    stops = [Stop(4, pickups=["B"]), Stop(9, dropoffs=["B"]), Stop(4, dropoffs=["A"])]
+    assert floors_and_drops(ElevatorPlan._get_off_early(stops))[0] == (4, ["B"], [])

@@ -102,4 +102,5 @@ The tests check all the numbers in this example.
 | The car is full on the way | the pickup is planned after people get out. The end of the list always has room |
 | The car is already on its way to a stop | that stop stays first |
 | Someone joins while the doors are closing | the doors reopen |
+| A new stop opens the doors on a rider's floor | the rider gets off there, and their later stop is removed |
 | Someone cannot get in | they call again when the full car leaves. This does not happen in our simulator, because the elevators plan with the same capacity rule |

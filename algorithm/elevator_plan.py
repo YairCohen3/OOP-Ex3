@@ -293,4 +293,30 @@ class ElevatorPlan:
         else:
             stops.insert(d_i + offset, Stop(dst, dropoffs=[rid]))
         stops[d_i + offset].due[rid] = due
-        return stops
+        return self._get_off_early(stops)
+
+    @staticmethod
+    def _get_off_early(stops):
+        """A passenger gets off at the first stop on their floor once they are inside, as in a real
+        elevator. Without this, a new stop on someone's floor (added for another passenger) would
+        open the doors there while they stay in and ride on. Stop 0 is never changed: the elevator
+        may already be there with its doors open."""
+        picked = {}
+        for k, stop in enumerate(stops):
+            for rid in stop.pickups:
+                picked[rid] = k
+        first = {}                                    # floor -> stops on that floor, in order
+        for k, stop in enumerate(stops):
+            first.setdefault(stop.floor, []).append(k)
+        for j, stop in enumerate(stops):
+            for rid in list(stop.dropoffs):
+                for k in first[stop.floor]:
+                    if k >= j:
+                        break
+                    if k >= 1 and picked.get(rid, -1) < k:
+                        stop.dropoffs.remove(rid)
+                        stops[k].dropoffs.append(rid)
+                        if rid in stop.due:
+                            stops[k].due[rid] = stop.due.pop(rid)
+                        break
+        return [s for k, s in enumerate(stops) if k == 0 or s.n_moving() > 0 or s.extra_s > 0]

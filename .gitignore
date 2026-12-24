@@ -10,3 +10,4 @@ venv/
 /output.csv
 /stops.csv
 /*_stops.csv
+/validation_files/

@@ -51,8 +51,9 @@ fairness penalty).
 The plan starts at the next moment the car stands with closed doors (the *anchor*), and adds
 travel and stop times one stop after another. If the car is already on its way to a stop, that stop
 stays first. If someone joins a stop while its doors are closing, the doors reopen and the plan
-adds that time. Two routes less than 1 ms apart (`EPSILON`) count as equal, and the first one found
-is kept.
+adds that time. A rider always gets off at the first stop on their floor, even if that stop was
+added later for someone else. Two routes less than 1 ms apart (`EPSILON`) count as equal, and the
+first one found is kept.
 
 ### Dispatchers
 
@@ -114,6 +115,7 @@ time_s,elevator_id,floor,picked_up,dropped_off
 
 | Class / function | Returns | Does |
 |---|---|---|
+| `check(config, requests, rows)` | `(errors, warnings, stats)` | independent check of a run, from the files only (`analysis/validate.py`) |
 | `validate_config`, `validate_requests`, `validate_response`, `validate_state` | - (raises `ContractError`) | contract checks, including unique ids |
 | `RequestGenerator(config, seed=None).generate(duration_s, rate_per_min, pattern)` | `list[dict]` | random passengers |
 | `Metrics(rows).summary()` | `dict` | mean, slowest 5 % and slowest total time; waiting time |
