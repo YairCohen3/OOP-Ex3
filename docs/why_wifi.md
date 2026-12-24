@@ -1,11 +1,11 @@
 # Why Wi-Fi
 
-The PC talks to the ESP32 over **Wi-Fi**: the board makes its own network, and the PC sends one
-JSON message per line over TCP.
+The PC talks to the ESP32 over Wi-Fi. The board creates its own network, and the PC sends one JSON
+message per line over TCP.
 
-As the lecturer advised, we did not guess. We built a tester that runs the same simulation over
-USB, Wi-Fi and BLE, and measured. All three were 100 % correct. **Wi-Fi was 12× faster than BLE**
-and stays fast for long messages.
+We did not guess which link is best. We built a tester that runs the same simulation over USB,
+Wi-Fi and BLE, and measured all three. All three were 100 % correct. Wi-Fi was 12 times faster than
+BLE, and stayed fast for long messages.
 
 ![Transport time per message](images/transport_latency.png)
 
@@ -15,11 +15,11 @@ and stays fast for long messages.
 |---|---|
 | Board | Waveshare ESP32-C6-Zero, MicroPython 1.29 |
 | PC | Windows 11 laptop, about 0.5 m away |
-| Work | the same 109 passengers, 3 runs per link (224 messages per run, ~150 bytes each) |
-| Extra test | "echo" messages of 16, 64, 256 and 1024 bytes, 30 of each |
+| Workload | the same 109 passengers, 3 runs per link (224 messages per run, about 150 bytes each) |
+| Echo test | messages of 16, 64, 256 and 1024 bytes, 30 of each |
 
-Each answer from the board says how long it spent computing, so we can tell computing time from
-sending time. A run is correct only if its `output.csv` is identical to the run on the PC.
+Each answer from the board includes how long it spent computing, so we can separate computing
+time from sending time. A run counts as correct only if its `output.csv` is identical to the PC run.
 
 ## Results
 
@@ -36,14 +36,14 @@ sending time. A run is correct only if its `output.csv` is identical to the run 
 
 ## What we learned
 
-- **All three links are reliable.** The board made the same choices as the PC in 9/9 runs.
-- **Our code mattered more than the radio.** The first Wi-Fi version was slow (72 ms) though a
-  `ping` took 2–6 ms. The board read the network one byte at a time, and TCP held small replies
-  back (Nagle's algorithm). Reading in blocks and turning that off made it 9× faster.
-- **BLE always takes about 120 ms**, whatever the size. BLE sends data only at fixed time slots
-  set by Windows, and every answer needs two of them.
-- **USB is fastest for short messages** but slow for long ones, and it is a cable – good for
-  comparison, not for a real building.
+- **All three links are reliable.** The board made the same choices as the PC in every run.
+- **Our code mattered more than the radio.** The first Wi-Fi version took 72 ms, while a `ping`
+  took only 2-6 ms. The board read the network one byte at a time, and TCP held back small replies
+  (Nagle's algorithm). Reading in blocks and turning that off made it 9 times faster.
+- **BLE always takes about 120 ms,** whatever the message size. BLE sends data only at fixed time
+  slots set by Windows, and every answer needs two of them.
+- **USB is fastest for short messages,** but slow for long ones. It is also a cable, so it is good
+  for comparison but not for a real building.
 
 ## Decision
 
@@ -52,20 +52,21 @@ sending time. A run is correct only if its `output.csv` is identical to the run 
 | Wireless | no | **yes** | yes |
 | Per message | 4 ms | **9 ms** | 106 ms |
 | Per 1 KB | 100 ms | **18 ms** | 144 ms |
-| To connect | plug in | join the board's network | search + connect (3.8 s) |
+| To connect | plug in | join the board's network | search and connect (3.8 s) |
 | PC keeps its internet | yes | no (in our setup) | yes |
-| Power use | – | higher | lowest |
+| Power use | - | higher | lowest |
 
-Wi-Fi is wireless and about ten times faster than BLE. Its downside is joining a network; in a real
-building the controller would use the building's network. BLE saves power, but an elevator
-controller is always plugged in.
+Wi-Fi is wireless and about ten times faster than BLE. Its downside is joining a network, but in a
+real building the controller would use the building's network. BLE uses less power, but an
+elevator controller is always plugged in.
 
 ## The real bottleneck
 
 ![Compute vs transmission](images/transport_breakdown.png)
 
-In these runs the board spent about 150 ms on average deciding (up to 1.5 s) – far more than any
-link. So we made the search faster (same choices, 9–37× less work) and measured again over Wi-Fi:
+In these runs the board spent about 150 ms on average deciding (up to 1.5 s), much more than any
+link. So we made the search faster (same choices, 9-37 times less work) and measured again over
+Wi-Fi:
 
 | Traffic | Board time per call (average / max) | Same as PC |
 |---|---|---|
@@ -73,20 +74,20 @@ link. So we made the search faster (same choices, 9–37× less work) and measur
 | `up_peak` 16/min, 30 min | 84 / 173 ms | 1/1 |
 | `interfloor` 12/min, 30 min | 106 / 227 ms | 1/1 |
 
-In that later session Wi-Fi usually took 7–13 ms, as before, but a few messages were slow (up to
-1 s). The link's worst case changes from session to session.
+In that session Wi-Fi usually took 7-13 ms, as before, but a few messages were slow (up to 1 s). So
+the link's worst case changes from session to session.
 
 ## Limits
 
-One board, one laptop, one distance. BLE timing was left to Windows. We did not tune USB like
-Wi-Fi.
+We tested one board, one laptop and one distance. BLE timing was left to Windows, and we did not
+tune USB the way we tuned Wi-Fi.
 
 ## Reproduce
 
-See [esp32-setup.md](esp32-setup.md), then:
+Follow [esp32-setup.md](esp32-setup.md), then:
 
 ```powershell
-py -m esp32.tester run --link wifi      # or usb --port COM3 / ble / local
+py -m esp32.tester run --link wifi      # or: usb --port COM3 / ble / local
 py -m esp32.tester report
 py -m esp32.tester plot
 ```
